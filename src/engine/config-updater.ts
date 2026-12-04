@@ -2,15 +2,15 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENTS_DIR } from '../config/paths.js';
 import { saveConfig } from '../config/config-store.js';
+import { ratioRangeIssue } from '../config/ratio-range.js';
 import type { AppConfig } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { loadClientProfile } from '../emulation/profile-loader.js';
 import { generateKey, generatePeerId } from '../emulation/generators.js';
 import { checkTorrentEligible } from './eligibility.js';
-import { completionReason } from './seed-goals.js';
+import { refreshGoalCompletion } from './ratio-goal.js';
 import { seedTimeRangeIssue } from '../config/seed-time-range.js';
 import type { SeedContext } from './seed-context.js';
-import { setCompleted } from './completion.js';
 
 const logger = createLogger('config-updater');
 
@@ -49,6 +49,8 @@ export async function updateConfig(
   const oldClient = oldConfig.client;
   const oldPort = oldConfig.port;
   const nextConfig = { ...oldConfig, ...updates };
+  const ratioIssue = ratioRangeIssue(nextConfig);
+  if (ratioIssue) throw new Error(ratioIssue);
   const seedTimeIssue = seedTimeRangeIssue(nextConfig);
   if (seedTimeIssue) throw new Error(seedTimeIssue);
   const clientChanged = !!updates.client && updates.client !== oldClient;
@@ -108,21 +110,12 @@ export async function updateConfig(
   }
 
   if (
-    updates.uploadRatioTarget !== undefined ||
+    updates.minRatioTarget !== undefined ||
+    updates.maxRatioTarget !== undefined ||
     updates.minSeedTime !== undefined ||
     updates.maxSeedTime !== undefined
   ) {
-    for (const [hash, torrent] of ctx.torrents) {
-      const completed = completionReason(ctx.config, torrent) !== null;
-      if (setCompleted(ctx, hash, completed)) {
-        logger.info(
-          { name: torrent.meta.name, completed },
-          completed ? 'Torrent completed by goal update' : 'Torrent un-completed by goal update'
-        );
-      }
-      ctx.bandwidth.updateTorrent(hash, { eligible: checkTorrentEligible(ctx.config, torrent) });
-    }
-    ctx.rebalanceActiveTorrents();
+    refreshGoalCompletion(ctx);
   }
 
   if (

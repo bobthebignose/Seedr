@@ -11,6 +11,12 @@ function randomHex(len: number): string {
   return s;
 }
 
+function demoRatioTarget(mock: MockTorrent, index: number): number {
+  const ratio = mock.uploaded / mock.size;
+  const target = mock.completed ? ratio : ratio + 0.5 + ((index * 0.37) % 1);
+  return Math.floor(target * 100) / 100;
+}
+
 function buildTorrentState(mock: MockTorrent, index: number): TorrentStatusView {
   const infoHash = randomHex(40);
   return {
@@ -30,6 +36,7 @@ function buildTorrentState(mock: MockTorrent, index: number): TorrentStatusView 
       downloaded: mock.size,
       lastAnnounce: Date.now() - (index * 120_000),
       announceCount: mock.announceCount,
+      ratioRoll: (index % 5) / 4,
       seedTime: mock.announceCount * DEMO_ANNOUNCE_INTERVAL_MS,
     },
     peerId: Buffer.from(`-qB5140-${randomHex(12)}`).toString('hex'),
@@ -48,6 +55,8 @@ function buildTorrentState(mock: MockTorrent, index: number): TorrentStatusView 
     lastFailureTransient: mock.lastFailureTransient ?? false,
     uploadRate: mock.uploadRate,
     reportedUploaded: mock.reportedUploaded,
+    ratioTarget: demoRatioTarget(mock, index),
+    ratioTargetOverridden: index === 1,
   };
 }
 
@@ -103,5 +112,7 @@ export function getDemoTorrentList(): TorrentListItem[] {
     uploadRate: t.uploadRate,
     consecutiveFailures: t.consecutiveFailures,
     addedIndex: i,
+    ratioTarget: t.ratioTarget,
+    ratioTargetOverridden: t.ratioTargetOverridden,
   }));
 }

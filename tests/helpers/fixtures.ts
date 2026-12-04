@@ -20,7 +20,8 @@ export function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     skipIfNoPeers: true,
     minLeechers: 1,
     minSeeders: 1,
-    uploadRatioTarget: -1,
+    minRatioTarget: -1,
+    maxRatioTarget: -1,
     minSeedTime: -1,
     maxSeedTime: -1,
     deleteCompletedAfterDays: -1,
@@ -69,6 +70,7 @@ export function makeSeedState(overrides: Partial<TorrentSeedState> = {}): Torren
     downloaded: 0,
     lastAnnounce: 0,
     announceCount: 0,
+    ratioRoll: 0.5,
     ...overrides,
   };
 }
@@ -112,6 +114,7 @@ export function makeTorrent(overrides: Partial<TorrentRuntimeState> = {}): Torre
       downloaded: 0,
       lastAnnounce: 0,
       announceCount: 0,
+      ratioRoll: 0.5,
     },
     peerId: Buffer.alloc(20),
     key: 'old-key',

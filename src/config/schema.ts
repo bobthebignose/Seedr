@@ -13,7 +13,8 @@ export const configSchema = z.object({
   skipIfNoPeers: z.boolean().default(true),
   minLeechers: z.number().int().min(0).default(1),
   minSeeders: z.number().int().min(0).default(1),
-  uploadRatioTarget: z.number().default(-1),
+  minRatioTarget: z.number().default(-1),
+  maxRatioTarget: z.number().default(-1),
   minSeedTime: optionalNonNegative,
   maxSeedTime: optionalNonNegative,
   deleteCompletedAfterDays: optionalNonNegative,
@@ -31,6 +32,8 @@ export const stateSchema = z.object({
       downloaded: z.number(),
       lastAnnounce: z.number(),
       announceCount: z.number(),
+      ratioRoll: z.number().min(0).max(1).optional(),
+      ratioTargetOverride: z.number().optional(),
       seedTime: z.number().min(0).optional(),
       goalReachedAt: z.number().optional(),
     })

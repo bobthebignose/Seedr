@@ -58,7 +58,7 @@ describe('setCompleted', () => {
 
 describe('refreshCompletion', () => {
   it('completes a torrent on max seed time even below its ratio target', () => {
-    const { ctx, events, add } = setup({ uploadRatioTarget: 5, maxSeedTime: 48 });
+    const { ctx, events, add } = setup({ minRatioTarget: 5, maxRatioTarget: 5, maxSeedTime: 48 });
     const { torrent, hash } = add('a');
     torrent.seedState.seedTime = 48 * HOUR;
 
@@ -72,7 +72,7 @@ describe('refreshCompletion', () => {
   });
 
   it('leaves a torrent alone while neither goal is reached', () => {
-    const { ctx, add } = setup({ uploadRatioTarget: 5, maxSeedTime: 48 });
+    const { ctx, add } = setup({ minRatioTarget: 5, maxRatioTarget: 5, maxSeedTime: 48 });
     const { torrent, hash } = add('a');
     torrent.seedState.seedTime = 47 * HOUR;
 
@@ -111,7 +111,7 @@ describe('completeTorrent', () => {
 
 describe('completion across sessions and config changes', () => {
   it('keeps the persisted goal time when a new session starts', () => {
-    const { ctx, add } = setup({ uploadRatioTarget: 1 });
+    const { ctx, add } = setup({ minRatioTarget: 1, maxRatioTarget: 1 });
     const { torrent } = add('a');
     torrent.seedState.uploaded = 1000;
     torrent.seedState.goalReachedAt = 1234;
@@ -123,12 +123,12 @@ describe('completion across sessions and config changes', () => {
   });
 
   it('un-completes the torrent and clears its goal time when the ratio target is raised', async () => {
-    const { ctx, add } = setup({ uploadRatioTarget: 1 });
+    const { ctx, add } = setup({ minRatioTarget: 1, maxRatioTarget: 1 });
     const { torrent } = add('a', { completed: true });
     torrent.seedState.uploaded = 1000;
     torrent.seedState.goalReachedAt = 1234;
 
-    await ctx.updateConfig({ uploadRatioTarget: 2 });
+    await ctx.updateConfig({ minRatioTarget: 2, maxRatioTarget: 2 });
 
     expect(torrent.completed).toBe(false);
     expect(torrent.seedState.goalReachedAt).toBeUndefined();
