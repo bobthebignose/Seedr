@@ -6,6 +6,7 @@ import {
   validateRotationInterval,
   validateRatioTarget,
   validateDeleteAfterDays,
+  validateSeedTimes,
   validatePeerCounts,
   settingsWarnings,
   hasWarnings,
@@ -91,6 +92,21 @@ describe('validateRatioTarget', () => {
   });
 });
 
+describe('validateSeedTimes', () => {
+  it('accepts either bound turned off and a min at or below the max', () => {
+    expect(validateSeedTimes(-1, -1)).toBeNull();
+    expect(validateSeedTimes(72, -1)).toBeNull();
+    expect(validateSeedTimes(-1, 168)).toBeNull();
+    expect(validateSeedTimes(72, 72)).toBeNull();
+  });
+
+  it('rejects a min above the max and negative hours other than -1', () => {
+    expect(validateSeedTimes(100, 50)).not.toBeNull();
+    expect(validateSeedTimes(-2, -1)).not.toBeNull();
+    expect(validateSeedTimes(-1, '' as unknown as number)).not.toBeNull();
+  });
+});
+
 describe('validateDeleteAfterDays', () => {
   it('accepts -1 for never and any delay from zero days up', () => {
     expect(validateDeleteAfterDays(-1)).toBeNull();
@@ -131,6 +147,8 @@ describe('settingsWarnings', () => {
     minLeechers: 1,
     minSeeders: 1,
     uploadRatioTarget: -1,
+    minSeedTime: -1,
+    maxSeedTime: -1,
     deleteCompletedAfterDays: -1,
     showFileName: true,
     theme: 'midnight',
@@ -150,6 +168,8 @@ describe('settingsWarnings', () => {
       simultaneousSeed: 3,
       uploadRatioTarget: 0,
       deleteCompletedAfterDays: -2,
+      minSeedTime: 10,
+      maxSeedTime: 5,
       minSeeders: -1,
     });
 
@@ -158,6 +178,7 @@ describe('settingsWarnings', () => {
     expect(warnings.seed).toBeNull();
     expect(warnings.rotation).not.toBeNull();
     expect(warnings.ratio).not.toBeNull();
+    expect(warnings.seedTime).not.toBeNull();
     expect(warnings.autoDelete).not.toBeNull();
     expect(warnings.peer).not.toBeNull();
     expect(hasWarnings(warnings)).toBe(true);

@@ -12,7 +12,7 @@ const META: Record<string, EventMeta> = {
   'announce:success': { label: 'Announced', severity: 'success' },
   'torrent:added': { label: 'Torrent added', severity: 'info' },
   'torrent:removed': { label: 'Torrent removed', severity: 'info' },
-  'torrent:completed': { label: 'Ratio target reached', severity: 'success' },
+  'torrent:completed': { label: 'Goal reached', severity: 'success' },
   started: { label: 'Seeding started', severity: 'success' },
   stopped: { label: 'Seeding stopped', severity: 'warn' },
 };

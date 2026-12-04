@@ -20,6 +20,8 @@ const DEFAULT_FORM: AppConfig = {
   minLeechers: 1,
   minSeeders: 1,
   uploadRatioTarget: -1,
+  minSeedTime: -1,
+  maxSeedTime: -1,
   deleteCompletedAfterDays: -1,
   showFileName: true,
   theme: DEFAULT_THEME,

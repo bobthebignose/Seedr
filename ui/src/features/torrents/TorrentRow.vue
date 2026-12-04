@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted } from 'vue';
 import { useSeedrStore, type TorrentInfo } from '@/stores/seedr';
-import { formatBytes, formatSpeed } from '@/utils/format';
+import { formatBytes, formatDuration, formatSpeed } from '@/utils/format';
 import { getTorrentStatusBadge } from './torrent-status';
 
 const props = defineProps<{ torrent: TorrentInfo; showFileName: boolean }>();
@@ -57,6 +57,7 @@ function announce() {
         <span class="text-info-accent">{{ torrent.seeding && !torrent.completed ? formatSpeed(torrent.uploadRate || 0) : '--' }}</span>
         <span title="Local simulated upload">Local: {{ formatBytes(torrent.uploaded) }}</span>
         <span class="hidden sm:inline text-content-faint" title="Reported to tracker">Reported: {{ formatBytes(torrent.reportedUploaded) }}</span>
+        <span class="text-content-faint" title="Time spent seeding">Seeded: {{ formatDuration(torrent.seedTime) }}</span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button

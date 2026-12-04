@@ -6,7 +6,9 @@ import type { AppConfig } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { loadClientProfile } from '../emulation/profile-loader.js';
 import { generateKey, generatePeerId } from '../emulation/generators.js';
-import { checkRatioTarget, checkTorrentEligible } from './eligibility.js';
+import { checkTorrentEligible } from './eligibility.js';
+import { completionReason } from './seed-goals.js';
+import { seedTimeRangeIssue } from '../config/seed-time-range.js';
 import type { SeedContext } from './seed-context.js';
 import { setCompleted } from './completion.js';
 
@@ -47,6 +49,8 @@ export async function updateConfig(
   const oldClient = oldConfig.client;
   const oldPort = oldConfig.port;
   const nextConfig = { ...oldConfig, ...updates };
+  const seedTimeIssue = seedTimeRangeIssue(nextConfig);
+  if (seedTimeIssue) throw new Error(seedTimeIssue);
   const clientChanged = !!updates.client && updates.client !== oldClient;
   let nextProfile = ctx.profile;
   const regeneratedStates = new Map<string, { peerId: Buffer; key: string }>();
@@ -103,15 +107,17 @@ export async function updateConfig(
     ctx.startRotationTimer();
   }
 
-  if (updates.uploadRatioTarget !== undefined) {
+  if (
+    updates.uploadRatioTarget !== undefined ||
+    updates.minSeedTime !== undefined ||
+    updates.maxSeedTime !== undefined
+  ) {
     for (const [hash, torrent] of ctx.torrents) {
-      const completed = checkRatioTarget(ctx.config, torrent);
-      if (setCompleted(torrent, completed)) {
+      const completed = completionReason(ctx.config, torrent) !== null;
+      if (setCompleted(ctx, hash, completed)) {
         logger.info(
           { name: torrent.meta.name, completed },
-          completed
-            ? 'Torrent completed by ratio target update'
-            : 'Torrent un-completed by ratio target update'
+          completed ? 'Torrent completed by goal update' : 'Torrent un-completed by goal update'
         );
       }
       ctx.bandwidth.updateTorrent(hash, { eligible: checkTorrentEligible(ctx.config, torrent) });

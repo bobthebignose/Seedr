@@ -52,6 +52,8 @@ export function fullConfig(overrides: Record<string, unknown> = {}) {
     minLeechers: 2,
     minSeeders: 1,
     uploadRatioTarget: 1.5,
+    minSeedTime: 72,
+    maxSeedTime: 168,
     deleteCompletedAfterDays: 3,
     showFileName: false,
     theme: 'midnight',

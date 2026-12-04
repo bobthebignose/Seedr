@@ -1,10 +1,9 @@
 import type { AnnounceEvent } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { performAnnounce } from './announcer.js';
-import { checkRatioTarget, checkTorrentEligible } from '../engine/eligibility.js';
+import { checkTorrentEligible } from '../engine/eligibility.js';
 import { clampAnnounceIntervalMs, getAnnounceRetryDelay, isTransientAnnounceError } from './retry-policy.js';
-import { freeCompletedSlot } from '../engine/slot-manager.js';
-import { setCompleted } from '../engine/completion.js';
+import { refreshCompletion } from '../engine/completion.js';
 import type { SeedContext } from '../engine/seed-context.js';
 
 const logger = createLogger('announce-runner');
@@ -80,15 +79,7 @@ async function doAnnounce(ctx: SeedContext, infoHash: string, event: AnnounceEve
     torrent.seeding = true;
     torrent.lastFailureTransient = false;
 
-    if (checkRatioTarget(ctx.config, torrent) && !torrent.completed) {
-      setCompleted(torrent, true);
-      logger.info({ name: torrent.meta.name }, 'Upload ratio target reached');
-      ctx.emit('torrent:completed', { infoHash, name: torrent.meta.name });
-
-      if (ctx.config.simultaneousSeed !== -1) {
-        freeCompletedSlot(ctx, infoHash);
-      }
-    }
+    refreshCompletion(ctx, infoHash);
 
     ctx.bandwidth.updateTorrent(infoHash, {
       seeders: result.response.seeders,

@@ -10,8 +10,8 @@ export const AUTO_DELETE_REASON = 'Deleted after reaching its goal';
 
 export function deletionDueAt(config: AppConfig, torrent: TorrentRuntimeState): number | null {
   if (config.deleteCompletedAfterDays < 0) return null;
-  if (!torrent.completed || torrent.seedState.completedAt === undefined) return null;
-  return torrent.seedState.completedAt + config.deleteCompletedAfterDays * DAY_MS;
+  if (!torrent.completed || torrent.seedState.goalReachedAt === undefined) return null;
+  return torrent.seedState.goalReachedAt + config.deleteCompletedAfterDays * DAY_MS;
 }
 
 export function findTorrentsDueForDeletion(ctx: SeedContext, now = Date.now()): string[] {

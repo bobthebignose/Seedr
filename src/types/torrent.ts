@@ -22,7 +22,8 @@ export interface TorrentSeedState {
   downloaded: number;
   lastAnnounce: number;
   announceCount: number;
-  completedAt?: number;
+  seedTime?: number;
+  goalReachedAt?: number;
 }
 
 export interface SeedState {

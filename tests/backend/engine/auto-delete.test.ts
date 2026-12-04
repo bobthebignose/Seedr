@@ -18,13 +18,13 @@ function setup(config: Partial<AppConfig>) {
   const events: Array<[string, unknown]> = [];
   manager.on('torrent:removed', (data: unknown) => events.push(['torrent:removed', data]));
 
-  function add(id: string, overrides: Partial<TorrentRuntimeState>, completedAt?: number) {
+  function add(id: string, overrides: Partial<TorrentRuntimeState>, goalReachedAt?: number) {
     const dir = mkdtempSync(join(tmpdir(), 'seedr-auto-delete-'));
     dirs.push(dir);
     const torrent = makeManagedTorrent(id, { active: false, ...overrides });
     torrent.meta.filePath = join(dir, `${id}.torrent`);
     writeFileSync(torrent.meta.filePath, 'x');
-    if (completedAt !== undefined) torrent.seedState.completedAt = completedAt;
+    if (goalReachedAt !== undefined) torrent.seedState.goalReachedAt = goalReachedAt;
     manager.torrents.set(torrent.seedState.infoHash, torrent);
     return { hash: torrent.seedState.infoHash, filePath: torrent.meta.filePath };
   }

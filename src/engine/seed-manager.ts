@@ -40,13 +40,15 @@ import {
 } from './session.js';
 import { IntervalTimer } from './timers.js';
 import { deleteCompletedTorrents } from './auto-delete.js';
+import { tickSeedGoals } from './goal-tick.js';
+import { accrueSeedTime } from './seed-goals.js';
 
 const logger = createLogger('seed-manager');
 
 const STATE_SAVE_INTERVAL = 60_000;
 const POLL_INTERVAL = 1_000;
 const STOP_ANNOUNCE_TIMEOUT = 10_000;
-const AUTO_DELETE_INTERVAL = 60_000;
+const GOAL_TICK_INTERVAL = 60_000;
 
 export class SeedManager extends EventEmitter implements SeedContext {
   config!: AppConfig;
@@ -65,7 +67,8 @@ export class SeedManager extends EventEmitter implements SeedContext {
   readonly pollTimer = new IntervalTimer();
   readonly stateSaveTimer = new IntervalTimer();
   readonly rotationTimer = new IntervalTimer();
-  readonly autoDeleteTimer = new IntervalTimer();
+  readonly goalTimer = new IntervalTimer();
+  private lastGoalTick = 0;
   private autoDeleting: Promise<void> | null = null;
   private stopping = false;
   private fileWatcher: FSWatcher | null = null;
@@ -114,7 +117,8 @@ export class SeedManager extends EventEmitter implements SeedContext {
       this.startRotationTimer();
       this.pollTimer.start(() => pollScheduler(this), POLL_INTERVAL);
       this.stateSaveTimer.start(() => persistState(this), STATE_SAVE_INTERVAL);
-      this.autoDeleteTimer.start(() => void this.deleteCompletedTorrents(), AUTO_DELETE_INTERVAL);
+      this.lastGoalTick = Date.now();
+      this.goalTimer.start(() => this.runGoalTick(), GOAL_TICK_INTERVAL);
 
       this.emit('started');
       logger.info({ port: this.connection.port, ip: this.connection.externalIp }, 'Seeding started');
@@ -151,6 +155,7 @@ export class SeedManager extends EventEmitter implements SeedContext {
     logger.info('Stopping seed manager...');
 
     this.clearTimers();
+    accrueSeedTime(this.torrents.values(), Date.now() - this.lastGoalTick);
     await announceStoppedForAll(this, STOP_ANNOUNCE_TIMEOUT);
 
     this.bandwidth.stop();
@@ -177,7 +182,13 @@ export class SeedManager extends EventEmitter implements SeedContext {
     this.pollTimer.stop();
     this.stateSaveTimer.stop();
     this.rotationTimer.stop();
-    this.autoDeleteTimer.stop();
+    this.goalTimer.stop();
+  }
+
+  runGoalTick(now = Date.now()): void {
+    tickSeedGoals(this, now - this.lastGoalTick, now);
+    this.lastGoalTick = now;
+    void this.deleteCompletedTorrents();
   }
 
   deleteCompletedTorrents(): Promise<void> {
