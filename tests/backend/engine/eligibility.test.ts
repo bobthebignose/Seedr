@@ -260,6 +260,20 @@ describe('checkRatioTarget with a range', () => {
     expect(checkRatioTarget(config, torrentAtRatio(3, 1))).toBe(true);
   });
 
+  it('uses a per torrent override instead of the range', () => {
+    const overridden = torrentAtRatio(1.5, 0);
+    overridden.seedState.ratioTargetOverride = 2;
+    expect(checkRatioTarget(config, overridden)).toBe(false);
+
+    overridden.seedState.ratioTargetOverride = -1;
+    overridden.seedState.uploaded = 99_000;
+    expect(checkRatioTarget(config, overridden)).toBe(false);
+
+    const unlimitedRange = makeConfig({ minRatioTarget: -1, maxRatioTarget: -1 });
+    overridden.seedState.ratioTargetOverride = 1;
+    expect(checkRatioTarget(unlimitedRange, overridden)).toBe(true);
+  });
+
   it('gives torrents at the same ratio different outcomes when their rolls differ', () => {
     expect(checkRatioTarget(config, torrentAtRatio(1.5, 0.2))).toBe(true);
     expect(checkRatioTarget(config, torrentAtRatio(1.5, 0.8))).toBe(false);

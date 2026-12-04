@@ -15,7 +15,7 @@ export function checkTorrentEligible(config: AppConfig, torrent: TorrentRuntimeS
 }
 
 export function checkRatioTarget(config: AppConfig, torrent: TorrentRuntimeState): boolean {
-  const target = resolveRatioTarget(config, torrent.seedState.ratioRoll);
+  const target = resolveRatioTarget(config, torrent.seedState);
   if (target === null) return false;
   if (torrent.meta.totalSize === 0) return false;
   return torrent.seedState.uploaded / torrent.meta.totalSize >= target;

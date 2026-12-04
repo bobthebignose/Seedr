@@ -28,6 +28,7 @@ export const stateSchema = z.object({
       lastAnnounce: z.number(),
       announceCount: z.number(),
       ratioRoll: z.number().min(0).max(1).optional(),
+      ratioTargetOverride: z.number().optional(),
     })
   ),
   lastSaved: z.number(),

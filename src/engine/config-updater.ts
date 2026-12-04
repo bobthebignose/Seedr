@@ -7,7 +7,8 @@ import type { AppConfig } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { loadClientProfile } from '../emulation/profile-loader.js';
 import { generateKey, generatePeerId } from '../emulation/generators.js';
-import { checkRatioTarget, checkTorrentEligible } from './eligibility.js';
+import { checkTorrentEligible } from './eligibility.js';
+import { refreshRatioCompletion } from './ratio-goal.js';
 import type { SeedContext } from './seed-context.js';
 
 const logger = createLogger('config-updater');
@@ -106,20 +107,7 @@ export async function updateConfig(
   }
 
   if (updates.minRatioTarget !== undefined || updates.maxRatioTarget !== undefined) {
-    for (const [hash, torrent] of ctx.torrents) {
-      const completed = checkRatioTarget(ctx.config, torrent);
-      if (torrent.completed !== completed) {
-        torrent.completed = completed;
-        logger.info(
-          { name: torrent.meta.name, completed },
-          completed
-            ? 'Torrent completed by ratio target update'
-            : 'Torrent un-completed by ratio target update'
-        );
-      }
-      ctx.bandwidth.updateTorrent(hash, { eligible: checkTorrentEligible(ctx.config, torrent) });
-    }
-    ctx.rebalanceActiveTorrents();
+    refreshRatioCompletion(ctx);
   }
 
   if (
