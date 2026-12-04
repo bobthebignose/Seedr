@@ -28,6 +28,7 @@ function buildTorrentState(mock: MockTorrent, index: number): TorrentStatusView 
       downloaded: mock.size,
       lastAnnounce: Date.now() - (index * 120_000),
       announceCount: mock.announceCount,
+      ratioRoll: (index % 5) / 4,
     },
     peerId: Buffer.from(`-qB5140-${randomHex(12)}`).toString('hex'),
     key: randomHex(8),

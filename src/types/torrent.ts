@@ -22,6 +22,7 @@ export interface TorrentSeedState {
   downloaded: number;
   lastAnnounce: number;
   announceCount: number;
+  ratioRoll: number;
 }
 
 export interface SeedState {

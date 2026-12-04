@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENTS_DIR } from '../config/paths.js';
 import { saveConfig } from '../config/config-store.js';
+import { ratioRangeIssue } from '../config/ratio-range.js';
 import type { AppConfig } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { loadClientProfile } from '../emulation/profile-loader.js';
@@ -46,6 +47,8 @@ export async function updateConfig(
   const oldClient = oldConfig.client;
   const oldPort = oldConfig.port;
   const nextConfig = { ...oldConfig, ...updates };
+  const ratioIssue = ratioRangeIssue(nextConfig);
+  if (ratioIssue) throw new Error(ratioIssue);
   const clientChanged = !!updates.client && updates.client !== oldClient;
   let nextProfile = ctx.profile;
   const regeneratedStates = new Map<string, { peerId: Buffer; key: string }>();
@@ -102,7 +105,7 @@ export async function updateConfig(
     ctx.startRotationTimer();
   }
 
-  if (updates.uploadRatioTarget !== undefined) {
+  if (updates.minRatioTarget !== undefined || updates.maxRatioTarget !== undefined) {
     for (const [hash, torrent] of ctx.torrents) {
       const completed = checkRatioTarget(ctx.config, torrent);
       if (torrent.completed !== completed) {
