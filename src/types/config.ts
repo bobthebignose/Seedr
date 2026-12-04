@@ -12,6 +12,7 @@ export interface AppConfig {
   minLeechers: number;
   minSeeders: number;
   uploadRatioTarget: number;
+  deleteCompletedAfterDays: number;
   showFileName: boolean;
   theme: string;
   colorStyle: ColorStyle;

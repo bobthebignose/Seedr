@@ -29,6 +29,15 @@ defineProps<{ form: AppConfig; warnings: SettingsWarnings }>();
     <NumberField v-model="form.uploadRatioTarget" label="Ratio Target" hint="(-1 = unlimited)" step="0.1" />
     <FieldWarning :message="warnings.ratio" />
 
+    <NumberField
+      v-model="form.deleteCompletedAfterDays"
+      label="Delete After Goal Reached"
+      hint="(days, -1 = never)"
+      min="-1"
+      step="0.5"
+    />
+    <FieldWarning :message="warnings.autoDelete" />
+
     <div class="grid grid-cols-2 gap-3">
       <NumberField v-model="form.minLeechers" label="Min Leechers" min="0" />
       <NumberField v-model="form.minSeeders" label="Min Seeders" min="0" />

@@ -5,6 +5,7 @@ import {
   validateSimultaneousSeed,
   validateRotationInterval,
   validateRatioTarget,
+  validateDeleteAfterDays,
   validatePeerCounts,
   settingsWarnings,
   hasWarnings,
@@ -90,6 +91,20 @@ describe('validateRatioTarget', () => {
   });
 });
 
+describe('validateDeleteAfterDays', () => {
+  it('accepts -1 for never and any delay from zero days up', () => {
+    expect(validateDeleteAfterDays(-1)).toBeNull();
+    expect(validateDeleteAfterDays(0)).toBeNull();
+    expect(validateDeleteAfterDays(2.5)).toBeNull();
+  });
+
+  it('rejects other negatives and an empty field', () => {
+    expect(validateDeleteAfterDays(-0.5)).not.toBeNull();
+    expect(validateDeleteAfterDays(-3)).not.toBeNull();
+    expect(validateDeleteAfterDays('' as unknown as number)).not.toBeNull();
+  });
+});
+
 describe('validatePeerCounts', () => {
   it('accepts zero and positive integers', () => {
     expect(validatePeerCounts(0, 0)).toBeNull();
@@ -116,6 +131,7 @@ describe('settingsWarnings', () => {
     minLeechers: 1,
     minSeeders: 1,
     uploadRatioTarget: -1,
+    deleteCompletedAfterDays: -1,
     showFileName: true,
     theme: 'midnight',
     colorStyle: 'auto' as const,
@@ -133,6 +149,7 @@ describe('settingsWarnings', () => {
       minUploadRate: 600,
       simultaneousSeed: 3,
       uploadRatioTarget: 0,
+      deleteCompletedAfterDays: -2,
       minSeeders: -1,
     });
 
@@ -141,6 +158,7 @@ describe('settingsWarnings', () => {
     expect(warnings.seed).toBeNull();
     expect(warnings.rotation).not.toBeNull();
     expect(warnings.ratio).not.toBeNull();
+    expect(warnings.autoDelete).not.toBeNull();
     expect(warnings.peer).not.toBeNull();
     expect(hasWarnings(warnings)).toBe(true);
   });

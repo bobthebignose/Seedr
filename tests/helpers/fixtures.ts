@@ -21,6 +21,7 @@ export function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     minLeechers: 1,
     minSeeders: 1,
     uploadRatioTarget: -1,
+    deleteCompletedAfterDays: -1,
     showFileName: true,
     theme: 'midnight',
     colorStyle: 'auto',

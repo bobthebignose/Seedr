@@ -32,6 +32,11 @@ export function validateRatioTarget(value: number): string | null {
   return null;
 }
 
+export function validateDeleteAfterDays(value: number): string | null {
+  if (typeof value !== 'number' || (value !== -1 && !(value >= 0))) return 'Must be -1 (never) or 0 days or more';
+  return null;
+}
+
 export function validatePeerCounts(minLeechers: number, minSeeders: number): string | null {
   if (minLeechers < 0 || !Number.isInteger(minLeechers)) return 'Min leechers must be 0 or more';
   if (minSeeders < 0 || !Number.isInteger(minSeeders)) return 'Min seeders must be 0 or more';
@@ -44,6 +49,7 @@ export interface SettingsWarnings {
   seed: string | null;
   rotation: string | null;
   ratio: string | null;
+  autoDelete: string | null;
   peer: string | null;
 }
 
@@ -54,6 +60,7 @@ export function settingsWarnings(form: AppConfig): SettingsWarnings {
     seed: validateSimultaneousSeed(form.simultaneousSeed),
     rotation: validateRotationInterval(form.seedRotationInterval, form.simultaneousSeed),
     ratio: validateRatioTarget(form.uploadRatioTarget),
+    autoDelete: validateDeleteAfterDays(form.deleteCompletedAfterDays),
     peer: validatePeerCounts(form.minLeechers, form.minSeeders),
   };
 }

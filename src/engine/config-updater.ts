@@ -8,6 +8,7 @@ import { loadClientProfile } from '../emulation/profile-loader.js';
 import { generateKey, generatePeerId } from '../emulation/generators.js';
 import { checkRatioTarget, checkTorrentEligible } from './eligibility.js';
 import type { SeedContext } from './seed-context.js';
+import { setCompleted } from './completion.js';
 
 const logger = createLogger('config-updater');
 
@@ -105,8 +106,7 @@ export async function updateConfig(
   if (updates.uploadRatioTarget !== undefined) {
     for (const [hash, torrent] of ctx.torrents) {
       const completed = checkRatioTarget(ctx.config, torrent);
-      if (torrent.completed !== completed) {
-        torrent.completed = completed;
+      if (setCompleted(torrent, completed)) {
         logger.info(
           { name: torrent.meta.name, completed },
           completed
