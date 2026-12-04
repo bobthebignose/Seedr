@@ -51,18 +51,20 @@ Tout le reste de l'installation est identique au projet original.
 
 ### Liste des torrents groupée par état d'objectif
 
-La liste n'est plus groupée par tracker mais en blocs selon l'avancement des objectifs :
+La carte Torrents est dupliquée en une carte par état d'objectif, et chaque carte garde le regroupement par tracker (en-têtes repliables) :
 
 - **Seeding (Ratio + Seeding Time)** : ratio et temps de seed encore à atteindre
 - **Seeding (Ratio)** : temps de seed atteint, ratio encore à atteindre
 - **Seeding (Seeding Time)** : ratio atteint, le torrent annonce sans upload jusqu'à son temps de seed
-- **Seeding (No Goal)** : affiché seulement si un torrent n'a aucun objectif
+- **Seeding (No Goal)** : affichée seulement si un torrent n'a aucun objectif
 - **Completed** : les deux objectifs sont atteints, avec le compte à rebours de suppression si un délai est réglé
 - **Excluded** : tracker public ou en liste noire, jamais annoncé
 
+Les cinq cartes principales restent affichées même vides. La recherche et le tri sont dans l'en-tête de la première carte et s'appliquent à toutes.
+
 ### Raccourcis de liste blanche et liste noire
 
-Chaque ligne affiche le nom de son tracker avec deux raccourcis : un clic ajoute l'hôte du tracker à la liste blanche ou à la liste noire des Settings (et le retire de l'autre liste), un nouveau clic sur le raccourci actif le retire.
+L'en-tête de chaque groupe de tracker porte deux raccourcis qui s'appliquent au tracker entier : un clic ajoute son hôte à la liste blanche ou à la liste noire des Settings (et le retire de l'autre liste), un nouveau clic sur le raccourci actif le retire.
 
 ### Ratio et temps de seed regroupés
 
