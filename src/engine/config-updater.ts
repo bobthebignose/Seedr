@@ -65,8 +65,8 @@ export async function updateConfig(
 
     nextProfile = loadClientProfile(clientPath);
 
-    for (const [hash] of ctx.emulatorStates) {
-      regeneratedStates.set(hash, {
+    for (const [id] of ctx.emulatorStates) {
+      regeneratedStates.set(id, {
         peerId: generatePeerId(nextProfile.peerIdGenerator),
         key: generateKey(nextProfile.keyGenerator),
       });
@@ -81,12 +81,12 @@ export async function updateConfig(
 
   if (clientChanged) {
     ctx.profile = nextProfile;
-    for (const [hash, emState] of ctx.emulatorStates) {
-      const regenerated = regeneratedStates.get(hash);
+    for (const [id, emState] of ctx.emulatorStates) {
+      const regenerated = regeneratedStates.get(id);
       if (!regenerated) continue;
       emState.peerId = regenerated.peerId;
       emState.key = regenerated.key;
-      const torrent = ctx.torrents.get(hash);
+      const torrent = ctx.torrents.get(id);
       if (torrent) {
         torrent.peerId = regenerated.peerId;
         torrent.key = regenerated.key;
@@ -110,7 +110,7 @@ export async function updateConfig(
   }
 
   if (
-    updates.minRatioTarget !== undefined ||
+    updates.uploadRatioTarget !== undefined ||
     updates.maxRatioTarget !== undefined ||
     updates.minSeedTime !== undefined ||
     updates.maxSeedTime !== undefined ||
@@ -128,8 +128,8 @@ export async function updateConfig(
     updates.minLeechers !== undefined ||
     updates.minSeeders !== undefined
   ) {
-    for (const [hash, torrent] of ctx.torrents) {
-      ctx.bandwidth.updateTorrent(hash, { eligible: checkTorrentEligible(ctx.config, torrent) });
+    for (const [id, torrent] of ctx.torrents) {
+      ctx.bandwidth.updateTorrent(id, { eligible: checkTorrentEligible(ctx.config, torrent) });
     }
   }
 

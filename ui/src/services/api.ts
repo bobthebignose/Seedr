@@ -37,14 +37,23 @@ export async function postTorrent(file: File): Promise<UploadResult> {
   const formData = new FormData();
   formData.append('file', file);
   const res = await fetch('/api/torrents', { method: 'POST', body: formData });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Error(await rejectionReason(res));
   return res.json();
 }
 
-export const postAnnounce = (infoHash: string) =>
-  send(`/api/torrents/${infoHash}/announce`, 'POST');
-export async function putRatioTarget(infoHash: string, ratioTarget: number | null): Promise<void> {
-  const res = await fetch(`/api/torrents/${infoHash}/ratio-target`, {
+async function rejectionReason(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as UploadResult;
+    if (body.error) return body.error;
+  } catch {}
+  return `HTTP ${res.status}`;
+}
+
+export const postAnnounce = (id: string) => send(`/api/torrents/${id}/announce`, 'POST');
+export const deleteTorrent = (id: string) => send(`/api/torrents/${id}`, 'DELETE');
+
+export async function putRatioTarget(id: string, ratioTarget: number | null): Promise<void> {
+  const res = await fetch(`/api/torrents/${id}/ratio-target`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ratioTarget }),
@@ -52,8 +61,8 @@ export async function putRatioTarget(infoHash: string, ratioTarget: number | nul
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
-export async function putSeedTime(infoHash: string, seedTime: number | null): Promise<void> {
-  const res = await fetch(`/api/torrents/${infoHash}/seed-time`, {
+export async function putSeedTime(id: string, seedTime: number | null): Promise<void> {
+  const res = await fetch(`/api/torrents/${id}/seed-time`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ seedTime }),
@@ -61,8 +70,8 @@ export async function putSeedTime(infoHash: string, seedTime: number | null): Pr
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
-export async function putPrivacy(infoHash: string, privacy: PrivacyOverride | null): Promise<void> {
-  const res = await fetch(`/api/torrents/${infoHash}/privacy`, {
+export async function putPrivacy(id: string, privacy: PrivacyOverride | null): Promise<void> {
+  const res = await fetch(`/api/torrents/${id}/privacy`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ privacy }),
@@ -70,7 +79,6 @@ export async function putPrivacy(infoHash: string, privacy: PrivacyOverride | nu
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
-export const deleteTorrent = (infoHash: string) => send(`/api/torrents/${infoHash}`, 'DELETE');
 export const getEvents = () => getJson<SeedrEvent[]>('/api/events');
 export const deleteEvents = () => send('/api/events', 'DELETE');
 export const deleteEvent = (id: number) => send(`/api/events/${id}`, 'DELETE');

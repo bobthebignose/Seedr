@@ -20,11 +20,10 @@ Everything else about the setup is the same as upstream.
 
 ### Ratio goal drawn between a min and a max
 
-- The single ratio target setting is replaced by a **Min Ratio / Max Ratio** range in Settings
-- Each torrent draws its own goal within that range when it is added, so torrents do not all stop at the same ratio. The draw is kept in `state.json`, so the goal survives restarts, and it moves proportionally when the range changes
-- Set min and max to the same value for a fixed goal, or both to -1 to disable the ratio goal
+Upstream now ships the min and max ratio range too (`uploadRatioTarget` as the min, `maxRatioTarget` as the max), and this fork uses the same settings. What the fork adds on top:
+
 - The goal can be overridden per torrent by clicking it in the list (-1 = unlimited), and the Auto button goes back to the range
-- An older `config.json` with `uploadRatioTarget` is migrated to a fixed range automatically
+- A `config.json` from an earlier version of this fork, with `minRatioTarget`, is renamed to `uploadRatioTarget` automatically
 
 ### Seed time goal drawn the same way
 
@@ -39,7 +38,7 @@ Everything else about the setup is the same as upstream.
 
 ### Automatic deletion after completion
 
-- New **Delete After Goal Reached** setting (in days): a completed torrent is deleted (`stopped` announce, removed from the list and its `.torrent` file deleted) X days after reaching its goals. -1 disables deletion
+- Upstream also has `deleteCompletedAfterDays` now, counted from when the ratio target is reached. In this fork the same setting (**Delete After Goal Reached**) counts from when both goals are met, ratio and seed time, and it also applies to torrents that only have a seed time goal and to excluded torrents. -1 disables deletion
 - The torrent row shows the countdown before deletion
 
 ### Private and public torrents

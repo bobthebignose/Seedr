@@ -9,11 +9,12 @@ export interface AppConfig {
   skipIfNoPeers: boolean;
   minLeechers: number;
   minSeeders: number;
-  minRatioTarget: number;
+  uploadRatioTarget: number;
   maxRatioTarget: number;
   minSeedTime: number;
   maxSeedTime: number;
   deleteCompletedAfterDays: number;
+  allowDuplicateTorrents: boolean;
   privateTrackers: string[];
   publicTrackers: string[];
   seedPrivateTorrents: boolean;

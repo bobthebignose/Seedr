@@ -2,7 +2,7 @@
 import { computed, ref, onUnmounted } from 'vue';
 import { useSeedrStore, type TorrentInfo } from '@/stores/seedr';
 import type { PrivacyOverride } from '@/types';
-import { formatBytes, formatDuration, formatSpeed } from '@/utils/format';
+import { formatBytes, formatCountdown, formatSpeed } from '@/utils/format';
 import { getTorrentStatusBadge } from './torrent-status';
 import RatioGoal from './RatioGoal.vue';
 import SeedTimeGoal from './SeedTimeGoal.vue';
@@ -25,7 +25,7 @@ function remove() {
   if (confirmingRemove.value) {
     clearTimeout(confirmTimer);
     confirmingRemove.value = false;
-    store.removeTorrent(props.torrent.infoHash);
+    store.removeTorrent(props.torrent.id);
     return;
   }
   confirmingRemove.value = true;
@@ -34,11 +34,11 @@ function remove() {
 }
 
 function setPrivacy(privacy: PrivacyOverride | null) {
-  store.setPrivacy(props.torrent.infoHash, privacy);
+  store.setPrivacy(props.torrent.id, privacy);
 }
 
 function announce() {
-  store.forceAnnounce(props.torrent.infoHash);
+  store.forceAnnounce(props.torrent.id);
 }
 </script>
 
@@ -69,7 +69,7 @@ function announce() {
         <SeedTimeGoal :torrent="torrent" />
         <span v-if="torrent.deletesAt !== null" class="inline-flex items-center gap-1 text-danger-accent" title="Deleted automatically after its goal, see Settings">
           <InlineIcon name="trash" label="Deletion countdown" />
-          {{ formatDuration(Math.max(0, torrent.deletesAt - Date.now())) }}
+          {{ formatCountdown(torrent.deletesAt - Date.now()) }}
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">

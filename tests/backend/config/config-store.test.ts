@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fullConfig, useTempConfigEnv } from '@tests/helpers/config-env.js';
@@ -6,6 +6,12 @@ import { fullConfig, useTempConfigEnv } from '@tests/helpers/config-env.js';
 const env = useTempConfigEnv('config-store');
 
 const { loadConfig, saveConfig } = await import('@src/config/config-store.js');
+
+const CUSTOM_CLIENTS = ['custom.client', 'my-client.client', 'keep-me.client', 'test-client.client'];
+
+beforeEach(() => {
+  for (const name of CUSTOM_CLIENTS) writeFileSync(join(env.clientsDir, name), '{}');
+});
 
 describe('loadConfig', () => {
   it('should create default config when none exists', () => {
@@ -18,9 +24,10 @@ describe('loadConfig', () => {
     expect(config.seedRotationInterval).toBe(15);
     expect(config.keepTorrentWithZeroLeechers).toBe(true);
     expect(config.skipIfNoPeers).toBe(true);
+    expect(config.allowDuplicateTorrents).toBe(false);
     expect(config.minLeechers).toBe(1);
     expect(config.minSeeders).toBe(1);
-    expect(config.minRatioTarget).toBe(-1);
+    expect(config.uploadRatioTarget).toBe(-1);
     expect(config.maxRatioTarget).toBe(-1);
     expect(config.showFileName).toBe(true);
   });
@@ -45,9 +52,46 @@ describe('loadConfig', () => {
     expect(config.keepTorrentWithZeroLeechers).toBe(false);
     expect(config.minLeechers).toBe(2);
     expect(config.minSeeders).toBe(1);
-    expect(config.minRatioTarget).toBe(1.5);
+    expect(config.uploadRatioTarget).toBe(1.5);
     expect(config.maxRatioTarget).toBe(2.5);
     expect(config.showFileName).toBe(false);
+  });
+
+  it('should keep an older config working as a fixed ratio target with auto delete off', () => {
+    const legacy: Record<string, unknown> = fullConfig({ uploadRatioTarget: 2 });
+    delete legacy.maxRatioTarget;
+    delete legacy.deleteCompletedAfterDays;
+    env.writeConfig(legacy);
+
+    const config = loadConfig();
+
+    expect(config.uploadRatioTarget).toBe(2);
+    expect(config.maxRatioTarget).toBe(-1);
+    expect(config.deleteCompletedAfterDays).toBe(-1);
+  });
+
+  it('should drop a max ratio target that is below the min and keep the min', () => {
+    env.writeConfig(fullConfig({ uploadRatioTarget: 3, maxRatioTarget: 2 }));
+
+    const config = loadConfig();
+
+    expect(config.uploadRatioTarget).toBe(3);
+    expect(config.maxRatioTarget).toBe(-1);
+    expect(env.readConfig().maxRatioTarget).toBe(-1);
+  });
+
+  it('should pick the newest bundled qBittorrent profile for a new install', () => {
+    expect(loadConfig().client).toBe('qbittorrent-5.3.1.client');
+  });
+
+  it('should switch to the newest qBittorrent profile when the configured one was deleted', () => {
+    env.writeConfig(fullConfig({ client: 'qbittorrent-5.2.0.client' }));
+
+    const config = loadConfig();
+
+    expect(config.client).toBe('qbittorrent-5.3.1.client');
+    expect(env.readConfig().client).toBe('qbittorrent-5.3.1.client');
+    expect(config.port).toBe(12345);
   });
 
   it('should apply defaults for missing fields while keeping valid ones', () => {
@@ -84,27 +128,18 @@ describe('loadConfig', () => {
     expect(config.seedRotationInterval).toBe(15);
   });
 
-  it('should turn a legacy single ratio target into a fixed range and save it', () => {
-    const legacy: Record<string, unknown> = fullConfig({ uploadRatioTarget: 2 });
-    delete legacy.minRatioTarget;
-    delete legacy.maxRatioTarget;
-    env.writeConfig(legacy);
+  it('should move the min ratio target of earlier fork configs to uploadRatioTarget and save it', () => {
+    const forkConfig: Record<string, unknown> = fullConfig({ minRatioTarget: 1.2, maxRatioTarget: 3 });
+    delete forkConfig.uploadRatioTarget;
+    env.writeConfig(forkConfig);
 
     const config = loadConfig();
-    expect(config.minRatioTarget).toBe(2);
-    expect(config.maxRatioTarget).toBe(2);
+
+    expect(config.uploadRatioTarget).toBe(1.2);
+    expect(config.maxRatioTarget).toBe(3);
     const raw = env.readConfig();
-    expect(raw.minRatioTarget).toBe(2);
-    expect(raw.uploadRatioTarget).toBeUndefined();
-  });
-
-  it('should reset an inverted ratio range to unlimited', () => {
-    env.writeConfig(fullConfig({ minRatioTarget: 3, maxRatioTarget: 1, port: 2222 }));
-
-    const config = loadConfig();
-    expect(config.minRatioTarget).toBe(-1);
-    expect(config.maxRatioTarget).toBe(-1);
-    expect(config.port).toBe(2222);
+    expect(raw.uploadRatioTarget).toBe(1.2);
+    expect(raw.minRatioTarget).toBeUndefined();
   });
 
   it('should save repaired config back to disk', () => {

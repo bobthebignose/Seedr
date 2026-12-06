@@ -38,7 +38,12 @@ export function completeTorrent(ctx: SeedContext, hash: string, reason: Completi
   setCompleted(ctx, hash, true, now);
   ctx.bandwidth.updateTorrent(hash, { eligible: false });
   logger.info({ name: torrent.meta.name, reason }, REASON_TEXT[reason]);
-  ctx.emit('torrent:completed', { infoHash: hash, name: torrent.meta.name, reason: REASON_TEXT[reason] });
+  ctx.emit('torrent:completed', {
+    id: hash,
+    infoHash: torrent.seedState.infoHash,
+    name: torrent.meta.name,
+    reason: REASON_TEXT[reason],
+  });
 
   if (ctx.config.simultaneousSeed !== -1 && torrent.active) {
     activateNextQueued(ctx);

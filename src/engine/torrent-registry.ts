@@ -1,16 +1,12 @@
 import { readdirSync, existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { TORRENTS_DIR } from '../config/paths.js';
-import type {
-  AnnounceEvent,
-  TorrentRuntimeState,
-  TorrentSeedState,
-} from '../types/index.js';
+import type { AddTorrentResult, AnnounceEvent, TorrentRuntimeState } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { parseTorrentFile, infoHashToHex } from '../torrents/torrent-parser.js';
+import { torrentEntryId } from '../torrents/torrent-identity.js';
+import { claimSeedState } from '../config/state-store.js';
 import { createEmulatorState } from '../emulation/identity.js';
-import { rollRatio } from './ratio-target.js';
-import { rollSeedTime } from './seed-time-target.js';
 import { shouldSeed } from './tracker-privacy.js';
 import { completeTorrent, setCompleted } from './completion.js';
 import { activateNextQueued, getSlotOccupyingTorrents } from './slot-manager.js';
@@ -30,19 +26,26 @@ export function scanTorrents(ctx: SeedContext): void {
   logger.info({ count: files.length }, 'Scanned torrents directory');
 }
 
-export function addTorrent(ctx: SeedContext, filePath: string): boolean {
+export function addTorrent(ctx: SeedContext, filePath: string): AddTorrentResult {
   try {
     const meta = parseTorrentFile(filePath);
-    const hexHash = infoHashToHex(meta.infoHash);
+    const infoHash = infoHashToHex(meta.infoHash);
+    const id = torrentEntryId(meta);
 
-    if (ctx.torrents.has(hexHash)) {
+    if (ctx.torrents.has(id)) {
       logger.debug({ name: meta.name }, 'Torrent already loaded');
-      return false;
+      return 'already-loaded';
     }
 
-    const seedState = ctx.state.torrents[hexHash] || newSeedState(hexHash);
-    seedState.ratioRoll ??= rollRatio();
-    seedState.seedTimeRoll ??= rollSeedTime();
+    if (!ctx.config.allowDuplicateTorrents && isInfoHashLoaded(ctx, infoHash)) {
+      logger.warn(
+        { name: meta.name, filePath },
+        'Torrent is already loaded from another file, enable duplicate torrents to load it again'
+      );
+      return 'duplicate-info-hash';
+    }
+
+    const seedState = claimSeedState(ctx.state, id, infoHash);
     const skipped = !shouldSeed(ctx.config, meta, seedState);
 
     const activeCount = getSlotOccupyingTorrents(ctx).length;
@@ -53,6 +56,7 @@ export function addTorrent(ctx: SeedContext, filePath: string): boolean {
     const { peerId, key } = emulatorState;
 
     const runtimeState: TorrentRuntimeState = {
+      id,
       meta,
       seedState,
       peerId,
@@ -71,12 +75,12 @@ export function addTorrent(ctx: SeedContext, filePath: string): boolean {
       lastFailureTransient: false,
     };
 
-    ctx.torrents.set(hexHash, runtimeState);
-    ctx.emulatorStates.set(hexHash, emulatorState);
+    ctx.torrents.set(id, runtimeState);
+    ctx.emulatorStates.set(id, emulatorState);
 
     if (ctx.running) {
       ctx.bandwidth.registerTorrent({
-        infoHash: hexHash,
+        id,
         seeders: 0,
         leechers: 0,
         active,
@@ -84,55 +88,63 @@ export function addTorrent(ctx: SeedContext, filePath: string): boolean {
       });
 
       if (active) {
-        ctx.activatedAt.set(hexHash, Date.now());
-        ctx.scheduler.schedule(hexHash, 0);
+        ctx.activatedAt.set(id, Date.now());
+        ctx.scheduler.schedule(id, 0);
       }
     }
 
-    ctx.emit('torrent:added', { infoHash: hexHash, name: meta.name });
-    if (skipped) markSkipped(ctx, hexHash);
-    logger.info({ name: meta.name, hash: hexHash.slice(0, 8), active }, 'Torrent added');
+    ctx.emit('torrent:added', { id, infoHash, name: meta.name });
+    if (skipped) markSkipped(ctx, id);
+    logger.info({ name: meta.name, hash: infoHash.slice(0, 8), active }, 'Torrent added');
 
-    return true;
+    return 'added';
   } catch (error) {
     logger.error({ filePath, error }, 'Failed to add torrent');
-    return false;
+    return 'invalid';
   }
+}
+
+function isInfoHashLoaded(ctx: SeedContext, infoHash: string): boolean {
+  for (const torrent of ctx.torrents.values()) {
+    if (torrent.seedState.infoHash === infoHash) return true;
+  }
+  return false;
 }
 
 export async function removeTorrent(
   ctx: SeedContext,
-  infoHash: string,
+  id: string,
   deleteFile = false,
   reason?: string
 ): Promise<void> {
-  const torrent = ctx.torrents.get(infoHash);
+  const torrent = ctx.torrents.get(id);
   if (!torrent) return;
   if (deleteFile) deleteTorrentFile(torrent.meta.filePath, torrent.meta.name);
   const wasOccupyingSlot = torrent.active && !torrent.completed;
 
   if (ctx.running && torrent.active && torrent.lastEvent !== 'stopped') {
-    await ctx.announceForTorrent(infoHash, 'stopped').catch(() => {});
+    await ctx.announceForTorrent(id, 'stopped').catch(() => {});
   }
 
-  ctx.scheduler.remove(infoHash);
-  ctx.bandwidth.removeTorrent(infoHash);
-  ctx.torrents.delete(infoHash);
-  ctx.emulatorStates.delete(infoHash);
-  ctx.announceLocks.delete(infoHash);
-  ctx.activatedAt.delete(infoHash);
-  delete ctx.state.torrents[infoHash];
+  ctx.scheduler.remove(id);
+  ctx.bandwidth.removeTorrent(id);
+  ctx.torrents.delete(id);
+  ctx.emulatorStates.delete(id);
+  ctx.announceLocks.delete(id);
+  ctx.activatedAt.delete(id);
+  delete ctx.state.torrents[id];
 
-  ctx.emit('torrent:removed', { infoHash, name: torrent.meta.name, ...(reason && { reason }) });
+  ctx.emit('torrent:removed', {
+    id,
+    infoHash: torrent.seedState.infoHash,
+    name: torrent.meta.name,
+    ...(reason && { reason }),
+  });
   logger.info({ name: torrent.meta.name }, 'Torrent removed');
 
   if (wasOccupyingSlot && ctx.config.simultaneousSeed !== -1) {
     activateNextQueued(ctx);
   }
-}
-
-function newSeedState(hexHash: string): TorrentSeedState {
-  return { infoHash: hexHash, uploaded: 0, downloaded: 0, lastAnnounce: 0, announceCount: 0, ratioRoll: rollRatio(), seedTimeRoll: rollSeedTime() };
 }
 
 function markSkipped(ctx: SeedContext, hash: string): void {
@@ -142,8 +154,8 @@ function markSkipped(ctx: SeedContext, hash: string): void {
 }
 
 export function findTorrentByPath(ctx: SeedContext, filePath: string): string | null {
-  for (const [hash, torrent] of ctx.torrents) {
-    if (torrent.meta.filePath === filePath) return hash;
+  for (const [id, torrent] of ctx.torrents) {
+    if (torrent.meta.filePath === filePath) return id;
   }
   return null;
 }

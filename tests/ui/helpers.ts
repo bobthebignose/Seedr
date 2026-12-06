@@ -55,6 +55,7 @@ export function fetchMock() {
 
 export function listedTorrent(overrides: Record<string, unknown> = {}) {
   return {
+    id: 'entry-1',
     infoHash: 'hash-1',
     name: 'Torrent One',
     fileName: 'one.torrent',
@@ -73,6 +74,7 @@ export function listedTorrent(overrides: Record<string, unknown> = {}) {
     addedIndex: 0,
     ratioTarget: null,
     ratioTargetOverridden: false,
+    deletesAt: null,
     ...overrides,
   };
 }

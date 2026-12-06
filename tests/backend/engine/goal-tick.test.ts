@@ -7,7 +7,7 @@ const HOUR = 60 * 60 * 1000;
 
 describe('tickSeedGoals', () => {
   it('releases a ratio-complete torrent once it has seeded for the minimum time', () => {
-    const ctx = createTestManager({ simultaneousSeed: 1, minRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 72 });
+    const ctx = createTestManager({ simultaneousSeed: 1, uploadRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 72 });
     ctx.running = true;
     ctx.announceForTorrent = vi.fn(async () => {});
     const done = makeManagedTorrent('a', { completed: true, seeding: true, lastEvent: 'started' });

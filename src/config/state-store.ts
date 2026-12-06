@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import type { SeedState } from '../types/index.js';
+import type { SeedState, TorrentSeedState } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { STATE_PATH, ensureDataDirs } from './paths.js';
 import { stateSchema } from './schema.js';
@@ -32,4 +32,25 @@ export function saveState(state: SeedState): void {
   ensureDataDirs();
   state.lastSaved = Date.now();
   writeFileSync(STATE_PATH, JSON.stringify(state, null, 2), 'utf-8');
+}
+
+export function claimSeedState(state: SeedState, id: string, infoHash: string): TorrentSeedState {
+  const seedState = takeSeedState(state, id, infoHash);
+  seedState.ratioRoll ??= Math.random();
+  seedState.seedTimeRoll ??= Math.random();
+  return seedState;
+}
+
+function takeSeedState(state: SeedState, id: string, infoHash: string): TorrentSeedState {
+  const existing = state.torrents[id];
+  if (existing) return existing;
+
+  const legacy = state.torrents[infoHash];
+  if (legacy) {
+    delete state.torrents[infoHash];
+    state.torrents[id] = legacy;
+    return legacy;
+  }
+
+  return { infoHash, uploaded: 0, downloaded: 0, lastAnnounce: 0, announceCount: 0, ratioRoll: Math.random(), seedTimeRoll: Math.random() };
 }

@@ -27,10 +27,12 @@ export function validateRotationInterval(value: number, simultaneousSeed: number
   return null;
 }
 
-export function validateRatioRange(min: number, max: number): string | null {
-  if (min === -1 && max === -1) return null;
-  if (min <= 0 || max <= 0) return 'Both must be -1 (unlimited) or positive numbers';
-  if (min > max) return 'Min ratio is higher than max';
+export function validateRatioTarget(min: number, max: number): string | null {
+  if (min !== -1 && !(min > 0)) return 'Ratio target must be -1 (unlimited) or a positive number';
+  if (max === -1) return null;
+  if (!(max > 0)) return 'Max ratio target must be -1 (same as min) or a positive number';
+  if (min === -1) return 'Set a min ratio target before a max ratio target';
+  if (max < min) return 'Max ratio target is lower than the min ratio target';
   return null;
 }
 
@@ -60,7 +62,7 @@ export interface SettingsWarnings {
   rotation: string | null;
   ratio: string | null;
   seedTime: string | null;
-  autoDelete: string | null;
+  deletion: string | null;
   peer: string | null;
 }
 
@@ -70,9 +72,9 @@ export function settingsWarnings(form: AppConfig): SettingsWarnings {
     speed: validateUploadRates(form.minUploadRate, form.maxUploadRate),
     seed: validateSimultaneousSeed(form.simultaneousSeed),
     rotation: validateRotationInterval(form.seedRotationInterval, form.simultaneousSeed),
-    ratio: validateRatioRange(form.minRatioTarget, form.maxRatioTarget),
+    ratio: validateRatioTarget(form.uploadRatioTarget, form.maxRatioTarget),
     seedTime: validateSeedTimes(form.minSeedTime, form.maxSeedTime),
-    autoDelete: validateDeleteAfterDays(form.deleteCompletedAfterDays),
+    deletion: validateDeleteAfterDays(form.deleteCompletedAfterDays),
     peer: validatePeerCounts(form.minLeechers, form.minSeeders),
   };
 }
