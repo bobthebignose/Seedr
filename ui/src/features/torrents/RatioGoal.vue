@@ -20,6 +20,6 @@ const store = useSeedrStore();
     auto-hint="Use the goal picked from the Settings range again"
     :edit-hint="torrent.ratioTargetOverridden ? 'Ratio goal set for this torrent, click to edit' : 'Ratio goal picked from the Settings range, click to override'"
     :parse="parseRatioGoal"
-    :save="(target) => store.setRatioTarget(props.torrent.infoHash, target)"
+    :save="(target) => store.setRatioTarget(props.torrent.id, target)"
   />
 </template>

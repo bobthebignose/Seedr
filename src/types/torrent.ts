@@ -37,6 +37,7 @@ export interface SeedState {
 }
 
 export interface TorrentRuntimeState {
+  id: string;
   meta: TorrentMeta;
   seedState: TorrentSeedState;
   peerId: Buffer;
@@ -54,3 +55,5 @@ export interface TorrentRuntimeState {
   completed: boolean;
   lastFailureTransient: boolean;
 }
+
+export type AddTorrentResult = 'added' | 'already-loaded' | 'duplicate-info-hash' | 'invalid';

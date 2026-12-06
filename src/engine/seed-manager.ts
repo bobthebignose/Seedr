@@ -6,6 +6,7 @@ import { loadConfig } from '../config/config-store.js';
 import { loadState } from '../config/state-store.js';
 import { listClientFiles } from '../config/client-profiles.js';
 import type {
+  AddTorrentResult,
   AppConfig,
   SeedState,
   TorrentRuntimeState,
@@ -41,7 +42,7 @@ import {
   resetForSession,
 } from './session.js';
 import { IntervalTimer } from './timers.js';
-import { deleteCompletedTorrents } from './auto-delete.js';
+import { deleteDueTorrents } from './auto-delete.js';
 import { tickSeedGoals } from './goal-tick.js';
 import { accrueSeedTime } from './seed-goals.js';
 
@@ -190,11 +191,11 @@ export class SeedManager extends EventEmitter implements SeedContext {
   runGoalTick(now = Date.now()): void {
     tickSeedGoals(this, now - this.lastGoalTick, now);
     this.lastGoalTick = now;
-    void this.deleteCompletedTorrents();
+    void this.deleteDueTorrents();
   }
 
-  deleteCompletedTorrents(): Promise<void> {
-    this.autoDeleting ??= deleteCompletedTorrents(this).finally(() => {
+  deleteDueTorrents(): Promise<void> {
+    this.autoDeleting ??= deleteDueTorrents(this).finally(() => {
       this.autoDeleting = null;
     });
     return this.autoDeleting;
@@ -212,10 +213,10 @@ export class SeedManager extends EventEmitter implements SeedContext {
     this.fileWatcher = startTorrentWatcher({
       onAdd: (filePath) => this.addTorrent(filePath),
       onRemove: (filePath) => {
-        const hash = findTorrentByPath(this, filePath);
-        if (!hash) return;
-        logger.info({ name: this.torrents.get(hash)?.meta.name }, 'Torrent file removed');
-        void this.removeTorrent(hash);
+        const id = findTorrentByPath(this, filePath);
+        if (!id) return;
+        logger.info({ name: this.torrents.get(id)?.meta.name }, 'Torrent file removed');
+        void this.removeTorrent(id);
       },
     });
   }
@@ -228,20 +229,20 @@ export class SeedManager extends EventEmitter implements SeedContext {
     return createConnectionContext(this);
   }
 
-  announceForTorrent(infoHash: string, event: AnnounceEvent): Promise<void> {
-    return announceForTorrent(this, infoHash, event);
+  announceForTorrent(id: string, event: AnnounceEvent): Promise<void> {
+    return announceForTorrent(this, id, event);
   }
 
   rebalanceActiveTorrents(): void {
     rebalanceActiveTorrents(this);
   }
 
-  addTorrent(filePath: string): boolean {
+  addTorrent(filePath: string): AddTorrentResult {
     return addTorrent(this, filePath);
   }
 
-  async removeTorrent(infoHash: string, deleteFile = false, reason?: string): Promise<void> {
-    return removeTorrent(this, infoHash, deleteFile, reason);
+  async removeTorrent(id: string, deleteFile = false, reason?: string): Promise<void> {
+    return removeTorrent(this, id, deleteFile, reason);
   }
 
   getConfig(): AppConfig {
@@ -262,25 +263,25 @@ export class SeedManager extends EventEmitter implements SeedContext {
     return buildTorrentList(this);
   }
 
-  setTorrentRatioTarget(infoHash: string, target: number | null): boolean {
-    return setTorrentRatioTarget(this, infoHash, target);
+  setTorrentRatioTarget(id: string, target: number | null): boolean {
+    return setTorrentRatioTarget(this, id, target);
   }
 
-  setTorrentSeedTime(infoHash: string, hours: number | null): boolean {
-    return setTorrentSeedTime(this, infoHash, hours);
+  setTorrentSeedTime(id: string, hours: number | null): boolean {
+    return setTorrentSeedTime(this, id, hours);
   }
 
-  setTorrentPrivacy(infoHash: string, override: PrivacyOverride | null): boolean {
-    return setTorrentPrivacy(this, infoHash, override);
+  setTorrentPrivacy(id: string, override: PrivacyOverride | null): boolean {
+    return setTorrentPrivacy(this, id, override);
   }
 
-  async forceAnnounce(infoHash: string): Promise<boolean> {
+  async forceAnnounce(id: string): Promise<boolean> {
     if (!this.running) return false;
-    const torrent = this.torrents.get(infoHash);
+    const torrent = this.torrents.get(id);
     if (!torrent || !torrent.active) return false;
 
     const event: AnnounceEvent = torrent.lastEvent === '' || torrent.lastEvent === 'stopped' ? 'started' : '';
-    await this.announceForTorrent(infoHash, event);
+    await this.announceForTorrent(id, event);
     return true;
   }
 

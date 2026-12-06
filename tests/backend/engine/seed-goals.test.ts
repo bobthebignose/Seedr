@@ -21,7 +21,7 @@ describe('accrueSeedTime', () => {
 
 describe('goalPhase', () => {
   const HOUR = 60 * 60 * 1000;
-  const ratioAndTime = makeConfig({ minRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 10, maxSeedTime: 10 });
+  const ratioAndTime = makeConfig({ uploadRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 10, maxSeedTime: 10 });
 
   function torrent(overrides: { completed?: boolean; hours?: number; isPrivate?: boolean } = {}) {
     const t = makeManagedTorrent('a', { completed: overrides.completed ?? false });

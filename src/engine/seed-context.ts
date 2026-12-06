@@ -24,8 +24,8 @@ export interface SeedContext {
   activatedAt: Map<string, number>;
   running: boolean;
 
-  announceForTorrent(infoHash: string, event: AnnounceEvent): Promise<void>;
-  removeTorrent(infoHash: string, deleteFile?: boolean, reason?: string): Promise<void>;
+  announceForTorrent(id: string, event: AnnounceEvent): Promise<void>;
+  removeTorrent(id: string, deleteFile?: boolean, reason?: string): Promise<void>;
   createConnectionContext(): ConnectionContext;
   runPortCheck(): Promise<void>;
   startRotationTimer(): void;

@@ -74,7 +74,7 @@ describe('announceForTorrent', () => {
     expect(ctx.bandwidth.updateTorrent).toHaveBeenCalledWith(hash, { seeders: 7, leechers: 3, eligible: true });
     expect(ctx.state.torrents[hash]).toBe(torrent.seedState);
     expect(events).toEqual([
-      ['announce:success', { infoHash: hash, name: 'torrent-a', tracker: TRACKER, seeders: 7, leechers: 3, uploaded: 0 }],
+      ['announce:success', { id: hash, infoHash: hash, name: 'torrent-a', tracker: TRACKER, seeders: 7, leechers: 3, uploaded: 0 }],
     ]);
     expect(ctx.scheduler.schedule).toHaveBeenCalledWith(hash, 900_000);
   });
@@ -119,7 +119,7 @@ describe('announceForTorrent', () => {
     expect(ctx.bandwidth.restoreAccumulated).toHaveBeenCalledWith(hash, 700);
     expect(ctx.bandwidth.updateTorrent).toHaveBeenCalledWith(hash, { eligible: false });
     expect(ctx.scheduler.schedule).toHaveBeenCalledWith(hash, getAnnounceRetryDelay(2, error));
-    expect(events).toEqual([['announce:failure', { infoHash: hash, name: 'torrent-a', tracker: TRACKER, error }]]);
+    expect(events).toEqual([['announce:failure', { id: hash, infoHash: hash, name: 'torrent-a', tracker: TRACKER, error }]]);
   });
 
   it('uses the slow backoff and clears the transient flag for a tracker rejection', async () => {
@@ -209,7 +209,7 @@ describe('announceForTorrent', () => {
   });
 
   it('completes the torrent and hands its slot to a queued torrent once the ratio target is hit', async () => {
-    const { ctx, events, add } = setup({ minRatioTarget: 1, maxRatioTarget: 1, simultaneousSeed: 1 });
+    const { ctx, events, add } = setup({ uploadRatioTarget: 1, maxRatioTarget: 1, simultaneousSeed: 1 });
     const { torrent, hash } = add('a', { lastEvent: 'started' });
     torrent.seedState.uploaded = 900;
     const queued = add('b', { active: false, seeding: false });
@@ -222,18 +222,36 @@ describe('announceForTorrent', () => {
     await ctx.announceLocks.get(hash);
 
     expect(torrent.completed).toBe(true);
+    expect(torrent.seedState.goalReachedAt).toEqual(expect.any(Number));
     expect(torrent.active).toBe(false);
     expect(queued.torrent.active).toBe(true);
     expect(ctx.scheduler.schedule).toHaveBeenCalledWith(queued.hash, 0);
     expect(events.filter(([name]) => name === 'torrent:completed')).toEqual([
-      ['torrent:completed', { infoHash: hash, name: 'torrent-a', reason: 'Ratio target reached' }],
+      ['torrent:completed', { id: hash, infoHash: hash, name: 'torrent-a', reason: 'Ratio target reached' }],
     ]);
     expect(mockedAnnounce.mock.calls.map(([options]) => options.event)).toEqual(['', 'stopped']);
     expect(ctx.bandwidth.updateTorrent).toHaveBeenCalledWith(hash, expect.objectContaining({ eligible: false }));
   });
 
+  it('completes each torrent at the target drawn for it within the ratio range', async () => {
+    const { ctx, add } = setup({ uploadRatioTarget: 1, maxRatioTarget: 3, simultaneousSeed: -1 });
+    const low = add('a', { lastEvent: 'started' });
+    const high = add('b', { lastEvent: 'started' });
+    low.torrent.seedState.ratioRoll = 0;
+    high.torrent.seedState.ratioRoll = 0.5;
+    low.torrent.seedState.uploaded = 1500;
+    high.torrent.seedState.uploaded = 1500;
+    mockedAnnounce.mockResolvedValue(succeeded());
+
+    await announceForTorrent(ctx, low.hash, '');
+    await announceForTorrent(ctx, high.hash, '');
+
+    expect(low.torrent.completed).toBe(true);
+    expect(high.torrent.completed).toBe(false);
+  });
+
   it('keeps a completed torrent active when slots are unlimited and only reports completion once', async () => {
-    const { ctx, events, add } = setup({ minRatioTarget: 1, maxRatioTarget: 1, simultaneousSeed: -1 });
+    const { ctx, events, add } = setup({ uploadRatioTarget: 1, maxRatioTarget: 1, simultaneousSeed: -1 });
     const { torrent, hash } = add('a', { lastEvent: 'started' });
     torrent.seedState.uploaded = 1000;
     add('b', { active: false, seeding: false });
@@ -288,8 +306,8 @@ describe('pollScheduler', () => {
     const regular = add('c', { lastEvent: 'started' });
     const inactive = add('d', { active: false });
     ctx.scheduler.getDueTasks = vi.fn(() =>
-      [fresh, stopped, regular, inactive].map(({ hash }) => ({ infoHash: hash, nextRun: 0 })).concat({
-        infoHash: 'e'.repeat(40),
+      [fresh, stopped, regular, inactive].map(({ hash }) => ({ id: hash, nextRun: 0 })).concat({
+        id: 'e'.repeat(40),
         nextRun: 0,
       })
     );

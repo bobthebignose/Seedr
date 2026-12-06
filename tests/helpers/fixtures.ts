@@ -20,11 +20,12 @@ export function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     skipIfNoPeers: true,
     minLeechers: 1,
     minSeeders: 1,
-    minRatioTarget: -1,
+    uploadRatioTarget: -1,
     maxRatioTarget: -1,
     minSeedTime: -1,
     maxSeedTime: -1,
     deleteCompletedAfterDays: -1,
+    allowDuplicateTorrents: false,
     privateTrackers: [],
     publicTrackers: [],
     seedPrivateTorrents: true,
@@ -103,6 +104,7 @@ export function makeAnnounceResponse(overrides: Partial<AnnounceResponse> = {}):
 
 export function makeTorrent(overrides: Partial<TorrentRuntimeState> = {}): TorrentRuntimeState {
   return {
+    id: 'abcdef1234567890abcdef1234567890abcdef12',
     meta: {
       infoHash: Buffer.from('test-hash-00000000000', 'utf-8'),
       name: 'test-torrent',
@@ -144,6 +146,7 @@ export function makeManagedTorrent(id: string, overrides: Partial<TorrentRuntime
   const infoHash = id.repeat(40).slice(0, 40);
   const base = makeTorrent();
   return makeTorrent({
+    id: infoHash,
     meta: {
       ...base.meta,
       infoHash: Buffer.from(infoHash, 'hex'),

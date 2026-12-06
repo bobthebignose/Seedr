@@ -61,6 +61,7 @@ describe('Seedr store socket bindings', () => {
     ]));
 
     expect(store.torrents[0]).toEqual({
+      id: '',
       infoHash: '',
       name: 'Unknown',
       fileName: '',

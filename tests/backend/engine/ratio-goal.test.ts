@@ -19,7 +19,7 @@ function torrentAtRatio(id: string, ratio: number, ratioRoll = 0.5) {
 
 describe('setTorrentRatioTarget', () => {
   it('completes a torrent whose override is already reached and frees its slot', () => {
-    const manager = createManager({ simultaneousSeed: 1, minRatioTarget: 2, maxRatioTarget: 3 });
+    const manager = createManager({ simultaneousSeed: 1, uploadRatioTarget: 2, maxRatioTarget: 3 });
     const current = torrentAtRatio('a', 1.5);
     const queued = makeManagedTorrent('b', { active: false });
     manager.torrents.set(current.seedState.infoHash, current);
@@ -34,7 +34,7 @@ describe('setTorrentRatioTarget', () => {
   });
 
   it('resumes a completed torrent when its override is raised or set to unlimited', () => {
-    const manager = createManager({ minRatioTarget: 1, maxRatioTarget: 1 });
+    const manager = createManager({ uploadRatioTarget: 1, maxRatioTarget: 1 });
     const torrent = torrentAtRatio('a', 1.5);
     torrent.completed = true;
     manager.torrents.set(torrent.seedState.infoHash, torrent);
@@ -48,7 +48,7 @@ describe('setTorrentRatioTarget', () => {
   });
 
   it('goes back to the goal picked from the range when the override is cleared', () => {
-    const manager = createManager({ minRatioTarget: 1, maxRatioTarget: 3 });
+    const manager = createManager({ uploadRatioTarget: 1, maxRatioTarget: 3 });
     const torrent = torrentAtRatio('a', 2.5, 0.5);
     manager.torrents.set(torrent.seedState.infoHash, torrent);
 
@@ -61,12 +61,12 @@ describe('setTorrentRatioTarget', () => {
   });
 
   it('keeps an override when the settings range changes', async () => {
-    const manager = createManager({ minRatioTarget: 1, maxRatioTarget: 1 });
+    const manager = createManager({ uploadRatioTarget: 1, maxRatioTarget: 1 });
     const torrent = torrentAtRatio('a', 1.5);
     manager.torrents.set(torrent.seedState.infoHash, torrent);
     manager.setTorrentRatioTarget(torrent.seedState.infoHash, 2);
 
-    await manager.updateConfig({ minRatioTarget: 1.1, maxRatioTarget: 1.2 });
+    await manager.updateConfig({ uploadRatioTarget: 1.1, maxRatioTarget: 1.2 });
 
     expect(torrent.completed).toBe(false);
     expect(torrent.seedState.ratioTargetOverride).toBe(2);
@@ -105,7 +105,7 @@ describe('setTorrentSeedTime', () => {
   });
 
   it('holds a ratio-complete torrent until its own minimum, then -1 lifts the limit and null restores Settings', () => {
-    const manager = createManager({ minRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 10 });
+    const manager = createManager({ uploadRatioTarget: 1, maxRatioTarget: 1, minSeedTime: 10 });
     const torrent = seededFor('a', 20, { completed: true });
     torrent.seedState.uploaded = torrent.meta.totalSize * 2;
     manager.torrents.set(torrent.seedState.infoHash, torrent);

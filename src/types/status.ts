@@ -3,6 +3,7 @@ export type GoalPhase = 'ratioAndSeedTime' | 'ratio' | 'seedTime' | 'noGoal' | '
 import type { TorrentMeta, TorrentRuntimeState } from './torrent.js';
 
 export interface TorrentListItem {
+  id: string;
   infoHash: string;
   name: string;
   fileName: string;

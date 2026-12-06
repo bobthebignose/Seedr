@@ -27,8 +27,15 @@ defineProps<{ form: AppConfig; warnings: SettingsWarnings }>();
     <FieldWarning :message="warnings.rotation" />
 
     <div class="grid grid-cols-2 gap-3">
-      <NumberField v-model="form.minRatioTarget" label="Min Ratio" hint="(-1 = unlimited)" step="0.1" />
-      <NumberField v-model="form.maxRatioTarget" label="Max Ratio" hint="(-1 = unlimited)" step="0.1" />
+      <NumberField v-model="form.uploadRatioTarget" label="Min Ratio Target" hint="(-1 = unlimited)" step="0.1" />
+      <NumberField
+        v-model="form.maxRatioTarget"
+        label="Max Ratio Target"
+        hint="(-1 = same as min)"
+        step="0.1"
+        :disabled="form.uploadRatioTarget === -1"
+        class="disabled:opacity-40 disabled:cursor-not-allowed"
+      />
     </div>
     <FieldWarning :message="warnings.ratio" />
 
@@ -45,7 +52,7 @@ defineProps<{ form: AppConfig; warnings: SettingsWarnings }>();
       min="-1"
       step="0.5"
     />
-    <FieldWarning :message="warnings.autoDelete" />
+    <FieldWarning :message="warnings.deletion" />
 
     <div class="grid grid-cols-2 gap-3">
       <NumberField v-model="form.minLeechers" label="Min Leechers" min="0" />

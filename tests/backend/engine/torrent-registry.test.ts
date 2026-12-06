@@ -10,15 +10,16 @@ vi.mock('@src/torrents/torrent-parser.js', async (importOriginal) => {
 
 import { parseTorrentFile } from '@src/torrents/torrent-parser.js';
 import { addTorrent, findTorrentByPath, removeTorrent } from '@src/engine/torrent-registry.js';
+import { torrentEntryId } from '@src/torrents/torrent-identity.js';
 
 const mockedParse = vi.mocked(parseTorrentFile);
 
-function metaFor(id: string, overrides: Partial<TorrentMeta> = {}): TorrentMeta {
+function metaFor(id: string, passkey = '1', overrides: Partial<TorrentMeta> = {}): TorrentMeta {
   return makeMeta({
     infoHash: Buffer.from(id.repeat(40), 'hex'),
     name: `torrent-${id}`,
     filePath: `/torrents/${id}.torrent`,
-    trackers: [`http://tracker-${id}.example.com/announce`],
+    trackers: [`http://tracker-${id}.example.com/${passkey}/announce`],
     ...overrides,
   });
 }
@@ -31,13 +32,13 @@ function setup(config: Partial<AppConfig> = {}) {
     ctx.on(name, (payload: unknown) => events.push([name, payload]));
   }
   mockedParse.mockImplementation((filePath: string) => {
-    const id = filePath.match(/\/(\w)\.torrent$/)![1]!;
-    return metaFor(id);
+    const [, id, passkey] = filePath.match(/\/(\w)(?:-(\w+))?\.torrent$/)!;
+    return metaFor(id!, passkey, { filePath });
   });
 
   const put = (id: string, overrides: Partial<TorrentRuntimeState> = {}) => {
     const torrent = makeManagedTorrent(id, overrides);
-    const hash = torrent.seedState.infoHash;
+    const hash = torrent.id;
     ctx.torrents.set(hash, torrent);
     ctx.emulatorStates.set(hash, {} as never);
     ctx.announceLocks.set(hash, Promise.resolve());
@@ -50,6 +51,7 @@ function setup(config: Partial<AppConfig> = {}) {
 }
 
 const hashOf = (id: string) => id.repeat(40);
+const entryOf = (id: string, passkey = '1') => torrentEntryId(metaFor(id, passkey));
 
 describe('addTorrent', () => {
   beforeEach(() => {
@@ -61,78 +63,107 @@ describe('addTorrent', () => {
     ctx.running = true;
     const completed: unknown[] = [];
     ctx.on('torrent:completed', (payload: unknown) => completed.push(payload));
-    mockedParse.mockImplementation(() => metaFor('a', { isPrivate: false }));
+    mockedParse.mockImplementation(() => metaFor('a', '1', { isPrivate: false }));
 
     addTorrent(ctx, '/torrents/a.torrent');
 
-    const torrent = ctx.torrents.get(hashOf('a'))!;
+    const torrent = ctx.torrents.get(entryOf('a'))!;
     expect(torrent.active).toBe(false);
     expect(torrent.completed).toBe(true);
     expect(torrent.seedState.goalReachedAt).toBeDefined();
     expect(ctx.scheduler.schedule).not.toHaveBeenCalled();
-    expect(completed).toEqual([{ infoHash: hashOf('a'), name: 'torrent-a', reason: 'Excluded by the private and public tracker settings' }]);
+    expect(completed).toEqual([{ id: entryOf('a'), infoHash: hashOf('a'), name: 'torrent-a', reason: 'Excluded by the private and public tracker settings' }]);
   });
 
   it('keeps the original deletion countdown of a public torrent across restarts', () => {
     const { ctx } = setup();
     const completed: unknown[] = [];
     ctx.on('torrent:completed', (payload: unknown) => completed.push(payload));
-    ctx.state.torrents[hashOf('a')] = makeSeedState({ infoHash: hashOf('a'), goalReachedAt: 1234 });
-    mockedParse.mockImplementation(() => metaFor('a', { isPrivate: false }));
+    ctx.state.torrents[entryOf('a')] = makeSeedState({ infoHash: hashOf('a'), goalReachedAt: 1234 });
+    mockedParse.mockImplementation(() => metaFor('a', '1', { isPrivate: false }));
 
     addTorrent(ctx, '/torrents/a.torrent');
 
-    expect(ctx.torrents.get(hashOf('a'))!.seedState.goalReachedAt).toBe(1234);
+    expect(ctx.torrents.get(entryOf('a'))!.seedState.goalReachedAt).toBe(1234);
     expect(completed).toEqual([]);
   });
 
   it('seeds a flagless torrent whose tracker is whitelisted', () => {
     const { ctx } = setup({ privateTrackers: ['example.com'] });
-    mockedParse.mockImplementation(() => metaFor('a', { isPrivate: false }));
+    mockedParse.mockImplementation(() => metaFor('a', '1', { isPrivate: false }));
 
     addTorrent(ctx, '/torrents/a.torrent');
 
-    expect(ctx.torrents.get(hashOf('a'))).toMatchObject({ active: true, completed: false });
+    expect(ctx.torrents.get(entryOf('a'))).toMatchObject({ active: true, completed: false });
   });
 
   it('registers a parsed torrent with a fresh identity and seed state', () => {
     const { ctx, events } = setup();
 
-    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe(true);
+    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe('added');
 
-    const torrent = ctx.torrents.get(hashOf('a'))!;
+    const torrent = ctx.torrents.get(entryOf('a'))!;
     expect(torrent).toMatchObject({
+      id: entryOf('a'),
       active: true,
       seeding: false,
       completed: false,
       lastEvent: '',
-      currentTracker: 'http://tracker-a.example.com/announce',
+      currentTracker: 'http://tracker-a.example.com/1/announce',
       seedState: { infoHash: hashOf('a'), uploaded: 0, announceCount: 0 },
     });
     expect(torrent.peerId.toString()).toMatch(/^-qB5140-/);
-    expect(ctx.emulatorStates.get(hashOf('a'))!.peerId).toBe(torrent.peerId);
-    expect(events).toEqual([['torrent:added', { infoHash: hashOf('a'), name: 'torrent-a' }]]);
+    expect(ctx.emulatorStates.get(entryOf('a'))!.peerId).toBe(torrent.peerId);
+    expect(events).toEqual([
+      ['torrent:added', { id: entryOf('a'), infoHash: hashOf('a'), name: 'torrent-a' }],
+    ]);
   });
 
-  it('rejects a torrent that is already loaded', () => {
-    const { ctx, events } = setup();
+  it('rejects a torrent that is already loaded with the same trackers', () => {
+    const { ctx, events } = setup({ allowDuplicateTorrents: true });
     addTorrent(ctx, '/torrents/a.torrent');
-    const original = ctx.torrents.get(hashOf('a'));
+    const original = ctx.torrents.get(entryOf('a'));
 
-    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe(false);
+    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe('already-loaded');
 
     expect(ctx.torrents.size).toBe(1);
-    expect(ctx.torrents.get(hashOf('a'))).toBe(original);
+    expect(ctx.torrents.get(entryOf('a'))).toBe(original);
     expect(events).toHaveLength(1);
   });
 
-  it('returns false instead of throwing when the file cannot be parsed', () => {
+  it('rejects the same info hash with another passkey while duplicates are disabled', () => {
+    const { ctx, events } = setup();
+    addTorrent(ctx, '/torrents/a.torrent');
+
+    expect(addTorrent(ctx, '/torrents/a-2.torrent')).toBe('duplicate-info-hash');
+
+    expect([...ctx.torrents.keys()]).toEqual([entryOf('a')]);
+    expect(events).toHaveLength(1);
+  });
+
+  it('loads the same info hash with another passkey as a separate entry when duplicates are enabled', () => {
+    const { ctx } = setup({ allowDuplicateTorrents: true });
+
+    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe('added');
+    expect(addTorrent(ctx, '/torrents/a-2.torrent')).toBe('added');
+
+    const first = ctx.torrents.get(entryOf('a'))!;
+    const second = ctx.torrents.get(entryOf('a', '2'))!;
+    expect(first.seedState.infoHash).toBe(hashOf('a'));
+    expect(second.seedState.infoHash).toBe(hashOf('a'));
+    expect(second.seedState).not.toBe(first.seedState);
+    expect(second.currentTracker).toBe('http://tracker-a.example.com/2/announce');
+    expect(second.meta.filePath).toBe('/torrents/a-2.torrent');
+    expect(ctx.emulatorStates.get(entryOf('a', '2'))).not.toBe(ctx.emulatorStates.get(entryOf('a')));
+  });
+
+  it('returns invalid instead of throwing when the file cannot be parsed', () => {
     const { ctx, events } = setup();
     mockedParse.mockImplementation(() => {
       throw new Error('Invalid torrent file');
     });
 
-    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe(false);
+    expect(addTorrent(ctx, '/torrents/a.torrent')).toBe('invalid');
     expect(ctx.torrents.size).toBe(0);
     expect(events).toEqual([]);
   });
@@ -143,8 +174,8 @@ describe('addTorrent', () => {
     addTorrent(ctx, '/torrents/a.torrent');
     addTorrent(ctx, '/torrents/b.torrent');
 
-    expect(ctx.torrents.get(hashOf('a'))!.active).toBe(true);
-    expect(ctx.torrents.get(hashOf('b'))!.active).toBe(false);
+    expect(ctx.torrents.get(entryOf('a'))!.active).toBe(true);
+    expect(ctx.torrents.get(entryOf('b'))!.active).toBe(false);
   });
 
   it('does not count completed torrents against the limit', () => {
@@ -153,42 +184,56 @@ describe('addTorrent', () => {
 
     addTorrent(ctx, '/torrents/a.torrent');
 
-    expect(ctx.torrents.get(hashOf('a'))!.active).toBe(true);
+    expect(ctx.torrents.get(entryOf('a'))!.active).toBe(true);
   });
 
   it('resumes from the persisted seed state', () => {
     const { ctx } = setup();
     const persisted = makeSeedState({ infoHash: hashOf('a'), uploaded: 123_456, announceCount: 9 });
-    ctx.state.torrents[hashOf('a')] = persisted;
+    ctx.state.torrents[entryOf('a')] = persisted;
 
     addTorrent(ctx, '/torrents/a.torrent');
 
-    const torrent = ctx.torrents.get(hashOf('a'))!;
+    const torrent = ctx.torrents.get(entryOf('a'))!;
     expect(torrent.seedState).toBe(persisted);
     expect(torrent.announceCount).toBe(9);
   });
 
   it('keeps persisted ratio and seed time rolls and draws them for state saved without them', () => {
     const { ctx } = setup();
-    ctx.state.torrents[hashOf('a')] = makeSeedState({ infoHash: hashOf('a'), ratioRoll: 0.25, seedTimeRoll: 0.75 });
+    ctx.state.torrents[entryOf('a')] = makeSeedState({ infoHash: hashOf('a'), ratioRoll: 0.25, seedTimeRoll: 0.75 });
     const legacy = makeSeedState({ infoHash: hashOf('b') }) as Partial<TorrentSeedState>;
     delete legacy.ratioRoll;
     delete legacy.seedTimeRoll;
-    ctx.state.torrents[hashOf('b')] = legacy as TorrentSeedState;
+    ctx.state.torrents[entryOf('b')] = legacy as TorrentSeedState;
 
     addTorrent(ctx, '/torrents/a.torrent');
     addTorrent(ctx, '/torrents/b.torrent');
     addTorrent(ctx, '/torrents/c.torrent');
 
-    expect(ctx.torrents.get(hashOf('a'))!.seedState.ratioRoll).toBe(0.25);
-    expect(ctx.torrents.get(hashOf('a'))!.seedState.seedTimeRoll).toBe(0.75);
+    expect(ctx.torrents.get(entryOf('a'))!.seedState.ratioRoll).toBe(0.25);
+    expect(ctx.torrents.get(entryOf('a'))!.seedState.seedTimeRoll).toBe(0.75);
     for (const id of ['b', 'c']) {
-      const { ratioRoll, seedTimeRoll } = ctx.torrents.get(hashOf(id))!.seedState;
+      const { ratioRoll, seedTimeRoll } = ctx.torrents.get(entryOf(id))!.seedState;
       for (const roll of [ratioRoll, seedTimeRoll]) {
         expect(roll).toBeGreaterThanOrEqual(0);
         expect(roll).toBeLessThan(1);
       }
     }
+  });
+
+  it('moves seed state saved under the bare info hash to the entry id', () => {
+    const { ctx } = setup({ allowDuplicateTorrents: true });
+    const legacy = makeSeedState({ infoHash: hashOf('a'), uploaded: 777 });
+    ctx.state.torrents[hashOf('a')] = legacy;
+
+    addTorrent(ctx, '/torrents/a.torrent');
+    addTorrent(ctx, '/torrents/a-2.torrent');
+
+    expect(ctx.torrents.get(entryOf('a'))!.seedState).toBe(legacy);
+    expect(ctx.torrents.get(entryOf('a', '2'))!.seedState.uploaded).toBe(0);
+    expect(ctx.state.torrents[entryOf('a')]).toBe(legacy);
+    expect(ctx.state.torrents[hashOf('a')]).toBeUndefined();
   });
 
   it('only touches bandwidth and the scheduler while running', () => {
@@ -198,7 +243,7 @@ describe('addTorrent', () => {
 
     expect(ctx.bandwidth.registerTorrent).not.toHaveBeenCalled();
     expect(ctx.scheduler.schedule).not.toHaveBeenCalled();
-    expect(ctx.activatedAt.has(hashOf('a'))).toBe(false);
+    expect(ctx.activatedAt.has(entryOf('a'))).toBe(false);
   });
 
   it('registers with bandwidth and schedules an immediate announce for an active torrent while running', () => {
@@ -208,14 +253,14 @@ describe('addTorrent', () => {
     addTorrent(ctx, '/torrents/a.torrent');
 
     expect(ctx.bandwidth.registerTorrent).toHaveBeenCalledWith({
-      infoHash: hashOf('a'),
+      id: entryOf('a'),
       seeders: 0,
       leechers: 0,
       active: true,
       eligible: false,
     });
-    expect(ctx.scheduler.schedule).toHaveBeenCalledWith(hashOf('a'), 0);
-    expect(ctx.activatedAt.has(hashOf('a'))).toBe(true);
+    expect(ctx.scheduler.schedule).toHaveBeenCalledWith(entryOf('a'), 0);
+    expect(ctx.activatedAt.has(entryOf('a'))).toBe(true);
   });
 
   it('registers a queued torrent with bandwidth but does not schedule it', () => {
@@ -227,10 +272,10 @@ describe('addTorrent', () => {
     addTorrent(ctx, '/torrents/b.torrent');
 
     expect(ctx.bandwidth.registerTorrent).toHaveBeenLastCalledWith(
-      expect.objectContaining({ infoHash: hashOf('b'), active: false })
+      expect.objectContaining({ id: entryOf('b'), active: false })
     );
     expect(ctx.scheduler.schedule).not.toHaveBeenCalled();
-    expect(ctx.activatedAt.has(hashOf('b'))).toBe(false);
+    expect(ctx.activatedAt.has(entryOf('b'))).toBe(false);
   });
 });
 
@@ -250,7 +295,7 @@ describe('removeTorrent', () => {
     expect(ctx.announceLocks.has(hash)).toBe(false);
     expect(ctx.activatedAt.has(hash)).toBe(false);
     expect(ctx.state.torrents[hash]).toBeUndefined();
-    expect(events).toEqual([['torrent:removed', { infoHash: hash, name: 'torrent-a' }]]);
+    expect(events).toEqual([['torrent:removed', { id: hash, infoHash: hash, name: 'torrent-a' }]]);
   });
 
   it('waits for the stopped announce before dropping the torrent', async () => {

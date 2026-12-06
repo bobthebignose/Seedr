@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { AppConfig, TorrentRuntimeState } from '@src/types/index.js';
-import { AUTO_DELETE_REASON, deleteCompletedTorrents, findTorrentsDueForDeletion } from '@src/engine/auto-delete.js';
+import { AUTO_DELETE_REASON, deleteDueTorrents, findTorrentsDueForDeletion } from '@src/engine/auto-delete.js';
 import { makeManagedTorrent } from '@tests/helpers/fixtures.js';
 import { createTestManager } from '@tests/helpers/seed-manager.js';
 
@@ -70,20 +70,20 @@ describe('findTorrentsDueForDeletion', () => {
   });
 });
 
-describe('deleteCompletedTorrents', () => {
+describe('deleteDueTorrents', () => {
   it('unloads due torrents, deletes their files and says why in the event', async () => {
     const { manager, events, add } = setup({ deleteCompletedAfterDays: 2 });
     const due = add('a', { completed: true }, NOW - 5 * DAY);
     const kept = add('b', { completed: true }, NOW - DAY);
 
-    await deleteCompletedTorrents(manager, NOW);
+    await deleteDueTorrents(manager, NOW);
 
     expect(manager.torrents.has(due.hash)).toBe(false);
     expect(existsSync(due.filePath)).toBe(false);
     expect(manager.torrents.has(kept.hash)).toBe(true);
     expect(existsSync(kept.filePath)).toBe(true);
     expect(events).toEqual([
-      ['torrent:removed', { infoHash: due.hash, name: 'torrent-a', reason: AUTO_DELETE_REASON }],
+      ['torrent:removed', { id: due.hash, infoHash: due.hash, name: 'torrent-a', reason: AUTO_DELETE_REASON }],
     ]);
   });
 
@@ -95,7 +95,7 @@ describe('deleteCompletedTorrents', () => {
     const torrent = manager.torrents.get(broken.hash);
     torrent.meta.filePath = join(broken.filePath, '..');
 
-    await deleteCompletedTorrents(manager, NOW);
+    await deleteDueTorrents(manager, NOW);
 
     expect(manager.torrents.has(broken.hash)).toBe(true);
     expect(manager.torrents.has(fine.hash)).toBe(false);

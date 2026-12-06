@@ -52,43 +52,43 @@ export function createTorrentsSlice(config: Ref<AppConfig | null>) {
     return result;
   }
 
-  async function forceAnnounce(infoHash: string) {
+  async function forceAnnounce(id: string) {
     try {
-      await api.postAnnounce(infoHash);
+      await api.postAnnounce(id);
     } catch {}
   }
 
-  async function setRatioTarget(infoHash: string, ratioTarget: number | null): Promise<boolean> {
+  async function setRatioTarget(id: string, ratioTarget: number | null): Promise<boolean> {
     try {
-      await api.putRatioTarget(infoHash, ratioTarget);
+      await api.putRatioTarget(id, ratioTarget);
       return true;
     } catch {
       return false;
     }
   }
 
-  async function setSeedTime(infoHash: string, seedTime: number | null): Promise<boolean> {
+  async function setSeedTime(id: string, seedTime: number | null): Promise<boolean> {
     try {
-      await api.putSeedTime(infoHash, seedTime);
+      await api.putSeedTime(id, seedTime);
       return true;
     } catch {
       return false;
     }
   }
 
-  async function setPrivacy(infoHash: string, privacy: PrivacyOverride | null): Promise<boolean> {
+  async function setPrivacy(id: string, privacy: PrivacyOverride | null): Promise<boolean> {
     try {
-      await api.putPrivacy(infoHash, privacy);
+      await api.putPrivacy(id, privacy);
       return true;
     } catch {
       return false;
     }
   }
 
-  async function removeTorrent(infoHash: string) {
-    torrents.value = torrents.value.filter((t) => t.infoHash !== infoHash);
+  async function removeTorrent(id: string) {
+    torrents.value = torrents.value.filter((t) => t.id !== id);
     try {
-      await api.deleteTorrent(infoHash);
+      await api.deleteTorrent(id);
     } catch {
       await fetchTorrents();
     }

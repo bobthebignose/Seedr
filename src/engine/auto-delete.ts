@@ -23,7 +23,7 @@ export function findTorrentsDueForDeletion(ctx: SeedContext, now = Date.now()): 
   return due;
 }
 
-export async function deleteCompletedTorrents(ctx: SeedContext, now = Date.now()): Promise<void> {
+export async function deleteDueTorrents(ctx: SeedContext, now = Date.now()): Promise<void> {
   for (const hash of findTorrentsDueForDeletion(ctx, now)) {
     const name = ctx.torrents.get(hash)?.meta.name;
     try {

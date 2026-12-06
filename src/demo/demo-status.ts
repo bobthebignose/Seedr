@@ -26,6 +26,7 @@ function demoRatioTarget(mock: MockTorrent, index: number): number {
 function buildTorrentState(mock: MockTorrent, index: number): TorrentStatusView {
   const infoHash = randomHex(40);
   return {
+    id: randomHex(40),
     meta: {
       infoHash,
       name: mock.name,
@@ -86,7 +87,7 @@ export function getDemoStatus(): SeedrStatus {
     externalIp: '203.0.113.42',
     externalIpv6: '2001:db8:85a3::8a2e:370:7334',
     port: 51413,
-    client: 'qbittorrent-5.1.0',
+    client: 'qbittorrent-5.3.1',
     globalUploadRate: 500,
     actualUploadRate: torrents.reduce((sum, t) => sum + t.uploadRate, 0),
     torrents,
@@ -109,6 +110,7 @@ export function getDemoStatus(): SeedrStatus {
 
 export function getDemoTorrentList(): TorrentListItem[] {
   return getDemoStatus().torrents.map((t, i) => ({
+    id: t.id,
     infoHash: t.seedState.infoHash,
     name: t.meta.name,
     fileName: basename(t.meta.filePath),

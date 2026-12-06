@@ -5,7 +5,8 @@ export function createMockSeedManager(overrides: Record<string, unknown> = {}) {
   return Object.assign(new EventEmitter(), {
     getTorrentList: vi.fn(() => [
       {
-        infoHash: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
+        id: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
+        infoHash: 'b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
         name: 'test-torrent',
         size: 1024,
         uploaded: 512,
@@ -13,7 +14,7 @@ export function createMockSeedManager(overrides: Record<string, unknown> = {}) {
         seeding: true,
       },
     ]),
-    addTorrent: vi.fn(() => true),
+    addTorrent: vi.fn(() => 'added'),
     removeTorrent: vi.fn(),
     forceAnnounce: vi.fn(() => true),
     setTorrentRatioTarget: vi.fn(() => true),
@@ -23,7 +24,7 @@ export function createMockSeedManager(overrides: Record<string, unknown> = {}) {
     start: vi.fn(),
     stop: vi.fn(),
     getStatus: vi.fn(() => ({ running: true, torrents: [] })),
-    getConfig: vi.fn(() => ({ client: 'test', port: 49152 })),
+    getConfig: vi.fn(() => ({ client: 'test', port: 49152, uploadRatioTarget: -1, maxRatioTarget: -1 })),
     updateConfig: vi.fn((cfg: unknown) => cfg),
     getClientFiles: vi.fn(() => ['qbittorrent-5.1.0', 'deluge-2.1.1']),
     runPortCheck: vi.fn(),

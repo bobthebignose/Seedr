@@ -1,40 +1,36 @@
 import { describe, it, expect } from 'vitest';
-import { migrateLegacyRatioTarget, ratioRangeIssue } from '@src/config/ratio-range.js';
+import { migrateForkRatioTarget, ratioRangeIssue } from '@src/config/ratio-range.js';
 
 describe('ratioRangeIssue', () => {
-  it('accepts an unlimited goal, a fixed goal and a range', () => {
-    expect(ratioRangeIssue({ minRatioTarget: -1, maxRatioTarget: -1 })).toBeNull();
-    expect(ratioRangeIssue({ minRatioTarget: 2, maxRatioTarget: 2 })).toBeNull();
-    expect(ratioRangeIssue({ minRatioTarget: 1.2, maxRatioTarget: 3 })).toBeNull();
+  it('accepts no goal, a fixed goal and a range', () => {
+    expect(ratioRangeIssue({ uploadRatioTarget: -1, maxRatioTarget: -1 })).toBeNull();
+    expect(ratioRangeIssue({ uploadRatioTarget: 2, maxRatioTarget: -1 })).toBeNull();
+    expect(ratioRangeIssue({ uploadRatioTarget: 2, maxRatioTarget: 2 })).toBeNull();
+    expect(ratioRangeIssue({ uploadRatioTarget: 1.2, maxRatioTarget: 3 })).toBeNull();
   });
 
-  it('rejects a min above the max', () => {
-    expect(ratioRangeIssue({ minRatioTarget: 3, maxRatioTarget: 1 })).not.toBeNull();
-  });
-
-  it('rejects a range with only one bound set', () => {
-    expect(ratioRangeIssue({ minRatioTarget: -1, maxRatioTarget: 2 })).not.toBeNull();
-    expect(ratioRangeIssue({ minRatioTarget: 2, maxRatioTarget: -1 })).not.toBeNull();
-    expect(ratioRangeIssue({ minRatioTarget: 0, maxRatioTarget: 0 })).not.toBeNull();
+  it('rejects a max below the min or a max without a min', () => {
+    expect(ratioRangeIssue({ uploadRatioTarget: 3, maxRatioTarget: 1 })).not.toBeNull();
+    expect(ratioRangeIssue({ uploadRatioTarget: -1, maxRatioTarget: 2 })).not.toBeNull();
   });
 });
 
-describe('migrateLegacyRatioTarget', () => {
-  it('turns the old single target into a fixed range', () => {
-    const raw: Record<string, unknown> = { uploadRatioTarget: 2 };
-    expect(migrateLegacyRatioTarget(raw)).toBe(true);
-    expect(raw).toEqual({ minRatioTarget: 2, maxRatioTarget: 2 });
+describe('migrateForkRatioTarget', () => {
+  it('renames the fork min ratio target to uploadRatioTarget', () => {
+    const raw: Record<string, unknown> = { minRatioTarget: 1, maxRatioTarget: 4 };
+    expect(migrateForkRatioTarget(raw)).toBe(true);
+    expect(raw).toEqual({ uploadRatioTarget: 1, maxRatioTarget: 4 });
   });
 
-  it('drops the old key without overriding a range that is already set', () => {
+  it('keeps an uploadRatioTarget that is already set', () => {
     const raw: Record<string, unknown> = { uploadRatioTarget: 2, minRatioTarget: 1, maxRatioTarget: 4 };
-    expect(migrateLegacyRatioTarget(raw)).toBe(true);
-    expect(raw).toEqual({ minRatioTarget: 1, maxRatioTarget: 4 });
+    expect(migrateForkRatioTarget(raw)).toBe(true);
+    expect(raw).toEqual({ uploadRatioTarget: 2, maxRatioTarget: 4 });
   });
 
   it('leaves a current config untouched', () => {
-    const raw: Record<string, unknown> = { minRatioTarget: 1, maxRatioTarget: 4 };
-    expect(migrateLegacyRatioTarget(raw)).toBe(false);
-    expect(raw).toEqual({ minRatioTarget: 1, maxRatioTarget: 4 });
+    const raw: Record<string, unknown> = { uploadRatioTarget: 1, maxRatioTarget: 4 };
+    expect(migrateForkRatioTarget(raw)).toBe(false);
+    expect(raw).toEqual({ uploadRatioTarget: 1, maxRatioTarget: 4 });
   });
 });

@@ -3,8 +3,8 @@ import type { AppConfig } from '../types/index.js';
 import { createLogger } from '../shared/logger.js';
 import { CONFIG_PATH, ensureDataDirs } from './paths.js';
 import { configSchema } from './schema.js';
-import { migrateLegacyRatioTarget, ratioRangeIssue } from './ratio-range.js';
-import { pickDefaultClient, syncBundledClients } from './client-profiles.js';
+import { migrateForkRatioTarget, withUsableMaxRatio } from './ratio-range.js';
+import { pickDefaultClient, resolveConfiguredClient, syncBundledClients } from './client-profiles.js';
 
 const logger = createLogger('config');
 
@@ -38,14 +38,7 @@ function repairConfig(raw: Record<string, unknown>): { config: AppConfig; repair
     repaired[key] = defaults[key];
   }
 
-  const config = repaired as unknown as AppConfig;
-  if (ratioRangeIssue(config)) {
-    config.minRatioTarget = defaults.minRatioTarget;
-    config.maxRatioTarget = defaults.maxRatioTarget;
-    repairedFields.push('minRatioTarget', 'maxRatioTarget');
-  }
-
-  return { config, repairedFields };
+  return { config: repaired as unknown as AppConfig, repairedFields };
 }
 
 export function loadConfig(): AppConfig {
@@ -67,16 +60,25 @@ export function loadConfig(): AppConfig {
     return cfg;
   }
 
-  const migrated = migrateLegacyRatioTarget(raw);
+  const migrated = migrateForkRatioTarget(raw);
   const strict = configSchema.safeParse(raw);
-  if (strict.success && !ratioRangeIssue(strict.data)) {
-    if (migrated) saveConfig(strict.data as AppConfig);
-    return strict.data as AppConfig;
-  }
+  const parsed = strict.success
+    ? { config: strict.data as AppConfig, repairedFields: [] as string[] }
+    : repairConfig(raw);
 
-  const { config, repairedFields } = repairConfig(raw);
-  logger.warn({ repairedFields }, 'Config had invalid entries, repaired with defaults');
-  saveConfig(config);
+  const ratio = withUsableMaxRatio(parsed.config);
+  const client = resolveConfiguredClient(ratio.config.client);
+  const config = { ...ratio.config, client };
+  const repairedFields = [
+    ...parsed.repairedFields,
+    ...(ratio.repaired ? ['maxRatioTarget'] : []),
+    ...(client !== ratio.config.client ? ['client'] : []),
+  ];
+
+  if (repairedFields.length > 0) {
+    logger.warn({ repairedFields }, 'Config had invalid entries, repaired with defaults');
+  }
+  if (repairedFields.length > 0 || migrated) saveConfig(config);
   return config;
 }
 

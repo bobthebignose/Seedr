@@ -21,6 +21,6 @@ const store = useSeedrStore();
     auto-hint="Use the seed time picked from the Settings range again"
     :edit-hint="torrent.seedTimeOverridden ? 'Seed time goal set for this torrent, click to edit' : 'Seed time goal picked from the Settings range, click to override'"
     :parse="parseSeedTimeGoal"
-    :save="(hours) => store.setSeedTime(props.torrent.infoHash, hours)"
+    :save="(hours) => store.setSeedTime(props.torrent.id, hours)"
   />
 </template>
